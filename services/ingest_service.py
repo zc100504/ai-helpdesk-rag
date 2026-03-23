@@ -31,7 +31,7 @@ def extract_text_from_pdf(pdf_path: str) -> str:
                 text += page_text + "\n\n"
     return text.strip()
 
-def chunk_text(text: str, chunk_size: int = 800, overlap: int = 100) -> list:
+def chunk_text(text: str, chunk_size: int = 150, overlap: int = 30) -> list:
     words = text.split()
     chunks = []
     i = 0
@@ -42,53 +42,72 @@ def chunk_text(text: str, chunk_size: int = 800, overlap: int = 100) -> list:
         i += chunk_size - overlap
     return chunks
 
+def smart_chunk_size(text: str) -> tuple:
+    word_count = len(text.split())
+    if word_count < 500:
+        return 100, 20
+    elif word_count < 2000:
+        return 200, 40
+    elif word_count < 5000:
+        return 300, 60
+    else:
+        return 500, 100
+    
+def ingest_single_pdf(pdf_path: Path, col) -> int:
+    existing = col.get(where={"file_name": pdf_path.name})
+    if existing and len(existing["ids"]) > 0:
+        print(f"  Already indexed ({len(existing['ids'])} chunks) — skipping")
+        return 0
+
+    text = extract_text_from_pdf(str(pdf_path))
+    if len(text) < 100:
+        print(f"  WARNING: very little text extracted ({len(text)} chars)")
+        print(f"  This PDF may be scanned/image-based — skipping")
+        return 0
+
+    print(f"  Extracted {len(text)} characters")
+    chunk_size, overlap = smart_chunk_size(text)
+    print(f"  Word count: {len(text.split())} → chunk_size={chunk_size}")
+    chunks = chunk_text(text, chunk_size=chunk_size, overlap=overlap)
+    print(f"  Split into {len(chunks)} chunks")
+
+    stored = 0
+    for i, chunk in enumerate(chunks):
+        try:
+            embedding = get_embedding(chunk)
+            col.add(
+                ids=[f"{pdf_path.stem}_{i}"],
+                embeddings=[embedding],
+                documents=[chunk],
+                metadatas=[{"file_name": pdf_path.name}]
+            )
+            stored += 1
+            time.sleep(4)
+        except Exception as e:
+            print(f"  Skipping chunk {i}: {e}")
+            time.sleep(5)
+
+    print(f"  Stored {stored} chunks")
+    return stored
+
 def ingest_documents():
     pdf_files = list(Path(KB_PATH).glob("*.pdf"))
     print(f"Found {len(pdf_files)} PDF files")
 
     chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
-    try:
-        chroma_client.delete_collection("helpdesk_kb")
-    except:
-        pass
-    col = chroma_client.create_collection("helpdesk_kb")
+    col = chroma_client.get_or_create_collection(
+        "helpdesk_kb",
+        metadata={"hnsw:space": "cosine"}
+    )
+    print(f"Existing chunks in DB: {col.count()}")
 
-    total_chunks = 0
-    errors = 0
-
+    total = 0
     for pdf_path in pdf_files:
         print(f"\nProcessing: {pdf_path.name}")
-        text = extract_text_from_pdf(str(pdf_path))
+        total += ingest_single_pdf(pdf_path, col)
 
-        if len(text) < 100:
-            print(f"  WARNING: very little text extracted ({len(text)} chars)")
-            print(f"  This PDF may be scanned/image-based — skipping")
-            continue
-
-        print(f"  Extracted {len(text)} characters")
-        chunks = chunk_text(text)
-        print(f"  Split into {len(chunks)} chunks")
-
-        for i, chunk in enumerate(chunks):
-            try:
-                embedding = get_embedding(chunk)
-                col.add(
-                    ids=[f"{pdf_path.stem}_{i}"],
-                    embeddings=[embedding],
-                    documents=[chunk],
-                    metadatas=[{"file_name": pdf_path.name}]
-                )
-                total_chunks += 1
-                time.sleep(4)   # stay under 15 req/min rate limit
-            except Exception as e:
-                errors += 1
-                print(f"  Skipping chunk {i}: {e}")
-                time.sleep(5)
-
-        print(f"  Done: {len(chunks)} chunks stored")
-
-    print(f"\nIngestion complete: {total_chunks} chunks total, {errors} errors")
-    return {"status": "success", "chunks": total_chunks}
+    print(f"\nDone. Added {total} new chunks. Total in DB: {col.count()}")
+    return {"status": "success", "new_chunks": total, "total": col.count()}
 
 if __name__ == "__main__":
     ingest_documents()

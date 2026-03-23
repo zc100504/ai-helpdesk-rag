@@ -8,6 +8,7 @@ app = FastAPI(title="AI Helpdesk RAG Service")
 class QueryRequest(BaseModel):
     message: str
     session_id: str = ""
+    attempt: int = 1
 
 @app.get("/")
 def root():
@@ -15,7 +16,7 @@ def root():
 
 @app.post("/query")
 def query(req: QueryRequest):
-    return query_knowledge_base(req.message, req.session_id)
+    return query_knowledge_base(req.message, req.session_id, req.attempt)
 
 @app.post("/ingest")
 def ingest():
