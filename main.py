@@ -9,6 +9,7 @@ class QueryRequest(BaseModel):
     message: str
     session_id: str = ""
     attempt: int = 1
+    conversation_history: list = []
 
 @app.get("/")
 def root():
@@ -16,7 +17,12 @@ def root():
 
 @app.post("/query")
 def query(req: QueryRequest):
-    return query_knowledge_base(req.message, req.session_id, req.attempt)
+    return query_knowledge_base(
+        req.message,
+        req.session_id,
+        req.attempt,
+        req.conversation_history,
+    )
 
 @app.post("/ingest")
 def ingest():
