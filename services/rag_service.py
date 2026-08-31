@@ -2,20 +2,21 @@ import os
 import requests
 import time
 from dotenv import load_dotenv
-import chromadb
 from rank_bm25 import BM25Okapi
+from services.db_service import (
+    query_chunks, get_all_chunks, get_chunks_by_ids, count_chunks
+)
 
 load_dotenv()
 
 GEMINI_KEY  = os.getenv("GEMINI_API_KEY")
-CHROMA_PATH = "data/chroma_store"
 THRESHOLD   = 0.65
 RRF_K       = 60    # RRF constant — 60 is the standard value
 RETRIEVE_N  = 10    # candidates fetched from each retriever before RRF fusion
 FINAL_N     = 3     # top chunks passed to the LLM after fusion
 
 EMBED_URL  = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2-preview:embedContent?key={GEMINI_KEY}"
-GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent?key={GEMINI_KEY}"
+GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={GEMINI_KEY}"
 
 # ── Coreference skip heuristic ────────────────────────────────────────────────
 # If none of these signals are present AND the message is long enough, skip the
@@ -30,39 +31,25 @@ _COREF_MIN_WORDS = 15   # messages longer than this are checked for pronouns
 
 
 # ── Singletons ────────────────────────────────────────────────────────────────
-_col      = None
 _bm25_idx = None
 _bm25_ids = None
 
 
-def get_collection():
-    global _col
-    if _col is None:
-        client = chromadb.PersistentClient(path=CHROMA_PATH)
-        _col = client.get_or_create_collection(
-            "helpdesk_kb",
-            metadata={"hnsw:space": "cosine"}
-        )
-    return _col
-
-
 def get_bm25_index():
     """
-    Build (or return cached) BM25 index from all documents stored in ChromaDB.
-    Must be called after the collection is populated — call get_collection() first.
+    Build (or return cached) BM25 index from all documents stored in pgvector.
     """
     global _bm25_idx, _bm25_ids
     if _bm25_idx is not None:
         return _bm25_idx, _bm25_ids
 
-    col   = get_collection()
-    total = col.count()
+    total = count_chunks()
     if total == 0:
         _bm25_idx = BM25Okapi([[""]])
         _bm25_ids = []
         return _bm25_idx, _bm25_ids
 
-    all_data  = col.get(limit=total, include=["documents"])
+    all_data  = get_all_chunks()
     all_docs  = all_data["documents"]
     all_ids   = all_data["ids"]
 
@@ -188,14 +175,12 @@ def hybrid_retrieve(message: str):
     Confidence is derived from the ChromaDB cosine distance of the top-1
     vector result — BM25 does not affect it.
     """
-    col = get_collection()
-
     # ── 1. Vector search ─────────────────────────────────────────────────────
     query_embedding = get_embedding(message)
-    vec_results = col.query(
-        query_embeddings=[query_embedding],
-        n_results=min(RETRIEVE_N, col.count() or 1),
-        include=["documents", "distances", "metadatas"]
+    total = count_chunks()
+    vec_results = query_chunks(
+        query_embedding,
+        min(RETRIEVE_N, total or 1)
     )
     vec_docs      = vec_results["documents"][0]
     vec_distances = vec_results["distances"][0]
@@ -219,7 +204,7 @@ def hybrid_retrieve(message: str):
 
     missing_ids = [i for i in bm25_top_ids if i not in id_to_data]
     if missing_ids:
-        fetched = col.get(ids=missing_ids, include=["documents", "metadatas"])
+        fetched = get_chunks_by_ids(missing_ids)
         for fid, fdoc, fmeta in zip(
             fetched["ids"], fetched["documents"], fetched["metadatas"]
         ):

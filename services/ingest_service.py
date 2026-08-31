@@ -8,13 +8,17 @@ import pytesseract
 from PIL import Image
 from pathlib import Path
 from dotenv import load_dotenv
-import chromadb
+from services.db_service import (
+    setup_pgvector_table, add_chunk,
+    count_chunks, chunk_exists
+)
 
 load_dotenv()
 
 GEMINI_KEY  = os.getenv("GEMINI_API_KEY")
+# KB_PATH kept for backward compatibility
+# Documents now sourced from Google Drive
 KB_PATH     = "data/kb_documents"
-CHROMA_PATH = "data/chroma_store"
 EMBED_URL   = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2-preview:embedContent?key={GEMINI_KEY}"
 POPPLER_PATH = r"C:\Users\zc\Final Year Project\poppler-25.12.0\Library\bin"
 
@@ -204,14 +208,13 @@ def _log_chunk_stats(filename: str, chunks: list[str]) -> None:
 
 # ── Single-PDF ingestion ──────────────────────────────────────────────────────
 
-def ingest_single_pdf(pdf_path: Path, col) -> tuple[int, str]:
+def ingest_single_pdf(pdf_path: Path) -> tuple[int, str]:
     """
     Ingest one PDF.  Returns (chunks_stored, method) where method is one of:
         "already_indexed", "pdfplumber", "ocr_new", "ocr_cache", "skipped"
     """
-    existing = col.get(where={"file_name": pdf_path.name})
-    if existing and len(existing["ids"]) > 0:
-        print(f"  Already indexed ({len(existing['ids'])} chunks) — skipping")
+    if chunk_exists(pdf_path.name):
+        print(f"  Already indexed — skipping")
         return 0, "already_indexed"
 
     # ── Try pdfplumber first ──────────────────────────────────────────────────
@@ -252,20 +255,20 @@ def ingest_single_pdf(pdf_path: Path, col) -> tuple[int, str]:
     for i, chunk in enumerate(chunks):
         try:
             embedding = get_embedding(chunk)
-            col.add(
-                ids=[f"{pdf_path.stem}_{i}"],
-                embeddings=[embedding],
-                documents=[chunk],
-                metadatas=[{
+            add_chunk(
+                id=f"{pdf_path.stem}_{i}",
+                document=chunk,
+                embedding=embedding,
+                metadata={
                     "file_name":     pdf_path.name,
                     "chunk_index":   i,
                     "total_chunks":  total_chunks,
                     "is_final_chunk": i == total_chunks - 1,
                     "source_file":   pdf_path.name,
-                }]
+                }
             )
             stored += 1
-            time.sleep(4)
+            time.sleep(1)
         except Exception as e:
             print(f"  Skipping chunk {i}: {e}")
             time.sleep(5)
@@ -277,15 +280,24 @@ def ingest_single_pdf(pdf_path: Path, col) -> tuple[int, str]:
 # ── Batch ingestion ───────────────────────────────────────────────────────────
 
 def ingest_documents():
-    pdf_files = list(Path(KB_PATH).glob("*.pdf"))
+    from services.drive_service import (
+        sync_drive_documents,
+        get_local_document_paths
+    )
+
+    # Sync from Google Drive first
+    print("Syncing documents from Google Drive...")
+    sync_result = sync_drive_documents()
+    print(f"Sync complete: {sync_result}")
+
+    # Get all downloaded files
+    all_files = get_local_document_paths()
+    pdf_files = [f for f in all_files
+                 if f.suffix.lower() == '.pdf']
     print(f"Found {len(pdf_files)} PDF files")
 
-    chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
-    col = chroma_client.get_or_create_collection(
-        "helpdesk_kb",
-        metadata={"hnsw:space": "cosine"}
-    )
-    print(f"Existing chunks in DB: {col.count()}\n")
+    setup_pgvector_table()
+    print(f"Existing chunks in DB: {count_chunks()}\n")
 
     counts = {
         "pdfplumber": 0,
@@ -297,7 +309,7 @@ def ingest_documents():
 
     for pdf_path in pdf_files:
         print(f"Processing: {pdf_path.name}")
-        chunks_stored, method = ingest_single_pdf(pdf_path, col)
+        chunks_stored, method = ingest_single_pdf(pdf_path)
         total_chunks += chunks_stored
         if method in counts:
             counts[method] += 1
@@ -309,13 +321,13 @@ def ingest_documents():
     print(f"  {counts['ocr_cache']:>3} file(s) loaded from OCR cache")
     print(f"  {counts['skipped']:>3} file(s) skipped")
     print(f"  Total chunks stored this run: {total_chunks}")
-    print(f"  Total chunks in DB:           {col.count()}")
+    print(f"  Total chunks in DB:           {count_chunks()}")
     print(f"{'=' * 50}")
 
     return {
         "status":        "success",
         "new_chunks":    total_chunks,
-        "total":         col.count(),
+        "total":         count_chunks(),
         "pdfplumber":    counts["pdfplumber"],
         "ocr_new":       counts["ocr_new"],
         "ocr_cache":     counts["ocr_cache"],

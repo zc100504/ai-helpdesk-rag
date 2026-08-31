@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 data/chroma_store/
 *.db
+service-account.json
+/.claude
