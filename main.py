@@ -1,10 +1,28 @@
 import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Force HuggingFace offline mode before any imports that touch the HF Hub.
+# sentence-transformers pings huggingface.co on every SentenceTransformer(...)
+# instantiation to check the local cache is current, even when the model is
+# already fully cached — under bad network conditions that check can hang
+# instead of failing fast, which is what turned a ~14s startup into a
+# 20-minute one. The model is already cached locally, so it never needs to
+# hit the network at all. Also set in .env, but setdefault() here makes sure
+# it's in effect even if something imports these libraries before .env is
+# read some other way (e.g. `uvicorn main:app` bypasses this file's own
+# __main__ block, but not this module-level code, which always runs).
+os.environ.setdefault('HF_HUB_OFFLINE', '1')
+os.environ.setdefault('TRANSFORMERS_OFFLINE', '1')
+
 import threading
 import uuid
 from datetime import datetime
+from typing import List
 from fastapi import FastAPI
 from pydantic import BaseModel
-from services.rag_service import query_knowledge_base
+from services.rag_service import query_knowledge_base, summarise_conversation
 from services.ingest_service import ingest_documents
 from services.ml_service import predict as ml_predict
 from services.drive_service import sync_drive_documents
@@ -47,6 +65,14 @@ class PredictRequest(BaseModel):
     text: str
     ticket_id: int = 0
 
+class Message(BaseModel):
+    role: str
+    content: str
+
+class SummariseRequest(BaseModel):
+    messages: List[Message]
+    language: str = "id"
+
 @app.get("/")
 def root():
     return {"status": "ok", "service": "AI Helpdesk RAG"}
@@ -87,6 +113,19 @@ def predict_ticket(req: PredictRequest):
             "confidence_category": None,
             "confidence_priority": None,
         }
+
+@app.post("/summarise")
+def summarise(req: SummariseRequest):
+    """
+    Summarise a chat conversation into a structured ticket description.
+    Called by Laravel when villager submits ticket.
+    """
+    try:
+        messages = [{"role": m.role, "content": m.content} for m in req.messages]
+        summary = summarise_conversation(messages, req.language)
+        return {"status": "success", "summary": summary}
+    except Exception as e:
+        return {"status": "error", "summary": None, "error": str(e)}
 
 @app.get("/predict/health")
 def predict_health():
@@ -167,9 +206,14 @@ def sync_status():
 
 if __name__ == "__main__":
     import uvicorn
-    from dotenv import load_dotenv
-    load_dotenv()
     port = int(os.getenv("PYTHON_SERVICE_PORT", 8001))
     print(f"Starting AI Helpdesk RAG on port {port}")
-    uvicorn.run("main:app", host="0.0.0.0",
-                port=port, reload=True)
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=port,
+        reload=True,
+        reload_excludes=["venv/**", "*.joblib",
+                         "data/*", "models/*",
+                         "evaluate/*"]
+    )

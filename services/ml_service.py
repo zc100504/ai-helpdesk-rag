@@ -21,6 +21,11 @@ from sklearn.metrics import (
     classification_report, accuracy_score
 )
 
+# Safety net in case this module is ever imported without going through
+# main.py first (e.g. running train_model() directly) — main.py already
+# sets this before importing this module in the normal app startup path.
+os.environ.setdefault('HF_HUB_OFFLINE', '1')
+
 MODEL_NAME = "paraphrase-multilingual-mpnet-base-v2"
 MODEL_PATH = Path("models/triage_model.joblib")
 ENCODER_PATH = Path("models/label_encoders.joblib")

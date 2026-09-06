@@ -162,6 +162,26 @@ Kembalikan HANYA pertanyaan yang sudah ditulis ulang, tidak ada penjelasan lain.
 
 # ── Hybrid retrieval ──────────────────────────────────────────────────────────
 
+# Common short Indonesian function words that rarely appear in English text.
+# A query is treated as English unless it contains one of these.
+_ID_MARKER_WORDS = {
+    "yang", "dan", "di", "ke", "dari", "untuk", "dengan", "pada", "adalah",
+    "ini", "itu", "saya", "anda", "tidak", "atau", "jika", "bagaimana",
+    "apa", "apakah", "bisa", "boleh", "akan", "sudah", "belum", "juga",
+    "dapat", "cara", "mengapa", "kenapa", "siapa", "kapan", "dimana",
+}
+
+
+def _detect_language(text: str) -> str:
+    """
+    Cheap heuristic language check: 'id' if the text contains any common
+    Indonesian function word, else 'en'. Good enough to gate BM25 weighting
+    — it doesn't need to be a real language detector.
+    """
+    words = set(text.lower().split())
+    return "id" if words & _ID_MARKER_WORDS else "en"
+
+
 def _rrf_score(rank: int) -> float:
     return 1.0 / (rank + RRF_K)
 
@@ -211,6 +231,13 @@ def hybrid_retrieve(message: str):
             id_to_data[fid] = (fdoc, 1.0, fmeta)
 
     # ── 3. RRF fusion ─────────────────────────────────────────────────────────
+    # The knowledge base is almost entirely Indonesian, so BM25 (lexical) can't
+    # match English queries at all — it only contributes noise for them. Down-
+    # weight its contribution to RRF when the query isn't Indonesian, so fusion
+    # relies mainly on the (language-agnostic) embedding similarity instead.
+    query_lang = _detect_language(message)
+    bm25_weight = 1.0 if query_lang == "id" else 0.3
+
     vec_rank  = {doc_id: rank + 1 for rank, doc_id in enumerate(vec_ids)}
     bm25_rank = {doc_id: rank + 1 for rank, doc_id in enumerate(bm25_top_ids)}
 
@@ -218,13 +245,14 @@ def hybrid_retrieve(message: str):
 
     rrf_scores = {
         doc_id: _rrf_score(vec_rank.get(doc_id, RETRIEVE_N + 1))
-                + _rrf_score(bm25_rank.get(doc_id, RETRIEVE_N + 1))
+                + bm25_weight * _rrf_score(bm25_rank.get(doc_id, RETRIEVE_N + 1))
         for doc_id in all_candidate_ids
     }
 
     top_ids = sorted(rrf_scores, key=rrf_scores.get, reverse=True)[:FINAL_N]
 
     # ── 4. Log retrieval breakdown ────────────────────────────────────────────
+    print(f"  [RETRIEVAL] query_lang={query_lang} bm25_weight={bm25_weight}")
     for doc_id in top_ids:
         vr  = vec_rank.get(doc_id, "-")
         br  = bm25_rank.get(doc_id, "-")
@@ -291,6 +319,58 @@ Return only the question, nothing else."""
         r.raise_for_status()
         return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
     return None
+
+
+def summarise_conversation(messages: list, language: str = "id") -> str:
+    """
+    Summarise a chat conversation into a structured ticket description.
+    Called by Laravel (TicketController::create) when a villager opens the
+    ticket form, to pre-fill the description field.
+
+    `messages` is a list of dicts: [{"role": "user"|"assistant", "content": "..."}, ...]
+    Raises on failure (including after exhausting the 429-retry budget) — the
+    caller decides how to degrade, same contract as every other endpoint here.
+    """
+    conversation = "\n".join(
+        f"{'Warga' if m['role'] == 'user' else 'Sari'}: {m['content']}"
+        for m in messages
+    )
+
+    lang_instruction = "in Bahasa Indonesia" if language == "id" else "in English"
+
+    prompt = f"""You are a helpdesk assistant summarising a conversation between a village resident and an AI assistant.
+
+Conversation:
+{conversation}
+
+Task: Summarise this conversation into a clear, structured issue description {lang_instruction}.
+
+Requirements:
+- Maximum 3 sentences
+- Include: main problem, location if mentioned, any urgency indicators
+- Write from the perspective of the resident's issue
+- Be specific and factual — only include what was mentioned
+- Do not include chatbot responses or AI explanations
+
+Return only the summary, no labels or headers."""
+
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.3,
+            "maxOutputTokens": 200,
+        },
+    }
+
+    for attempt in range(3):
+        r = requests.post(GEMINI_URL, json=payload, timeout=15)
+        if r.status_code == 429:
+            time.sleep((attempt + 1) * 10)
+            continue
+        r.raise_for_status()
+        return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+    raise RuntimeError("Gemini rate-limited after 3 retries")
 
 
 # ── Query entry point ─────────────────────────────────────────────────────────
