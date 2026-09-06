@@ -268,10 +268,23 @@ def hybrid_retrieve(message: str):
 # ── Generation ────────────────────────────────────────────────────────────────
 
 def generate_answer(question: str, context: str) -> str:
-    prompt = f"""You are a helpful assistant for Desa Punggul village helpdesk.
+    query_lang = _detect_language(question)
+    lang_instruction = (
+        "You MUST respond in English only. "
+        "The user is writing in English. "
+        "Even if the context documents are in Indonesian, "
+        "translate the relevant information and "
+        "respond entirely in English."
+        if query_lang == "en"
+        else
+        "Respond in Bahasa Indonesia."
+    )
+
+    prompt = f"""{lang_instruction}
+
+You are a helpful assistant for Desa Punggul village helpdesk.
 Answer the question based only on the context below.
 If the context does not contain enough information, say so clearly.
-Always answer in the same language as the question.
 When listing multiple items or steps, always format them as:
 
 1. [item]
