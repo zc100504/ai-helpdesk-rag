@@ -195,8 +195,7 @@ Laravel Frontend:
 
 ## Academic Context
 
-**Project:** BIT 304 Final Year Project
+**Project:** BIT 304/305 Final Year Project
 **Institution:** HELP University
 **Student:** Lim Zhen Cong (B2301202)
-**Supervisors:** Dr Umi Najiah, Dr Yudi Agusta,
-                 Ms Anitha Velayutham
+**Supervisors:** Dr Umi Najiah, Dr Yudi Agusta
