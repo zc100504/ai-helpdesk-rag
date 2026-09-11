@@ -191,7 +191,7 @@ models/
 ## Related Repository
 
 Laravel Frontend:
-[ai-helpdesk-laravel](https://github.com/YOUR_USERNAME/ai-helpdesk-laravel)
+[ai-helpdesk-laravel](https://github.com/zc100504/ai-helpdesk-laravel)
 
 ## Academic Context
 
