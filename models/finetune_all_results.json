@@ -1,0 +1,98 @@
+[
+  {
+    "run_name": "run1_lr2e5_ep3",
+    "config": {
+      "lr": 2e-05,
+      "epochs": 3,
+      "batch_size": 8,
+      "name": "run1_lr2e5_ep3"
+    },
+    "test_f1": 0.7147438511619626,
+    "best_val_f1": 0.670124387369335,
+    "model_path": "models\\indobert_run1_lr2e5_ep3.pt"
+  },
+  {
+    "run_name": "run2_lr3e5_ep3",
+    "config": {
+      "lr": 3e-05,
+      "epochs": 3,
+      "batch_size": 8,
+      "name": "run2_lr3e5_ep3"
+    },
+    "test_f1": 0.7077298467529276,
+    "best_val_f1": 0.6447463425271479,
+    "model_path": "models\\indobert_run2_lr3e5_ep3.pt"
+  },
+  {
+    "run_name": "run3_lr5e5_ep3",
+    "config": {
+      "lr": 5e-05,
+      "epochs": 3,
+      "batch_size": 8,
+      "name": "run3_lr5e5_ep3"
+    },
+    "test_f1": 0.716782268963533,
+    "best_val_f1": 0.6285480611253108,
+    "model_path": "models\\indobert_run3_lr5e5_ep3.pt"
+  },
+  {
+    "run_name": "run4_lr3e5_ep5",
+    "config": {
+      "lr": 3e-05,
+      "epochs": 5,
+      "batch_size": 8,
+      "name": "run4_lr3e5_ep5"
+    },
+    "test_f1": 0.7041084384844887,
+    "best_val_f1": 0.7036446379589034,
+    "model_path": "models\\indobert_run4_lr3e5_ep5.pt"
+  },
+  {
+    "run_name": "run5_lr2e5_ep5",
+    "config": {
+      "lr": 2e-05,
+      "epochs": 5,
+      "batch_size": 8,
+      "name": "run5_lr2e5_ep5"
+    },
+    "test_f1": 0.7393555324290252,
+    "best_val_f1": 0.6829310111141231,
+    "model_path": "models\\indobert_run5_lr2e5_ep5.pt"
+  },
+  {
+    "run_name": "run6_lr2e5_ep8",
+    "config": {
+      "lr": 2e-05,
+      "epochs": 8,
+      "batch_size": 8,
+      "name": "run6_lr2e5_ep8"
+    },
+    "test_f1": 0.6895390205420244,
+    "best_val_f1": 0.6968578858212724,
+    "model_path": "models\\indobert_run6_lr2e5_ep8.pt"
+  },
+  {
+    "run_name": "run7_lr1e5_ep8",
+    "config": {
+      "lr": 1e-05,
+      "epochs": 8,
+      "batch_size": 8,
+      "name": "run7_lr1e5_ep8"
+    },
+    "test_f1": 0.6888494650124589,
+    "best_val_f1": 0.6832908835391452,
+    "model_path": "models\\indobert_run7_lr1e5_ep8.pt"
+  },
+  {
+    "run_name": "run8_lr2e5_ep10",
+    "config": {
+      "lr": 2e-05,
+      "epochs": 10,
+      "batch_size": 8,
+      "name": "run8_lr2e5_ep10"
+    },
+    "test_f1": 0.7292504458416081,
+    "best_val_f1": 0.6589128991075387,
+    "model_path": "models\\indobert_run8_lr2e5_ep10.pt"
+  }
+]

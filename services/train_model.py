@@ -71,6 +71,7 @@ PLOT_DIR    = MODEL_DIR / "plots"
 # ── Config ─────────────────────────────
 INDOBERT_MODEL = "indobenchmark/indobert-base-p1"
 TEST_SIZE      = 0.2
+VAL_SIZE       = 0.1
 RANDOM_STATE   = 42
 CV_FOLDS       = 5
 WANDB_PROJECT  = "desa-punggul-triage"
@@ -172,6 +173,7 @@ def plot_confusion_matrix(
 
 def train_classifier(
     X_train, y_train,
+    X_val, y_val,
     X_test, y_test,
     target_name: str,
     run
@@ -231,6 +233,20 @@ def train_classifier(
     print(f"  Test Acc: {acc:.4f} | F1: {f1:.4f}")
     print(classification_report(
         y_test, y_pred, zero_division=0))
+
+    # Validation set evaluation
+    val_pred = best_clf.predict(X_val)
+    val_f1 = f1_score(
+        y_val, val_pred,
+        average='weighted',
+        zero_division=0)
+    print(f"Val F1: {val_f1:.4f}")
+
+    mlflow.log_metric(
+        f"{target_name}_val_f1", val_f1)
+    wandb.log({
+        f"{target_name}/val_f1": val_f1
+    })
 
     # Log to MLflow
     mlflow.log_params({
@@ -300,11 +316,12 @@ def train():
     print(f"Embeddings: {X.shape} "
           f"in {embed_time:.1f}s")
 
-    # ── Train/test split ───────────────
-    (X_train, X_test,
-     y_cat_train,  y_cat_test,
-     y_pri_train,  y_pri_test,
-     y_pic_train,  y_pic_test) = train_test_split(
+    # ── Train/val/test split ───────────
+    # First split: separate test set
+    (X_temp, X_test,
+     y_cat_temp,  y_cat_test,
+     y_pri_temp,  y_pri_test,
+     y_pic_temp,  y_pic_test) = train_test_split(
         X,
         df['category'].values,
         df['priority'].values,
@@ -313,7 +330,23 @@ def train():
         random_state=RANDOM_STATE,
         stratify=df['category'].values
     )
+
+    # Second split: separate validation from train
+    (X_train, X_val,
+     y_cat_train,  y_cat_val,
+     y_pri_train,  y_pri_val,
+     y_pic_train,  y_pic_val) = train_test_split(
+        X_temp,
+        y_cat_temp,
+        y_pri_temp,
+        y_pic_temp,
+        test_size=VAL_SIZE / (1 - TEST_SIZE),
+        random_state=RANDOM_STATE,
+        stratify=y_cat_temp
+    )
+
     print(f"Train: {len(X_train)} | "
+          f"Val: {len(X_val)} | "
           f"Test: {len(X_test)}")
 
     # ── MLflow experiment ──────────────
@@ -329,6 +362,7 @@ def train():
             "model":        INDOBERT_MODEL,
             "embedding_dim": X.shape[1],
             "train_size":   len(X_train),
+            "val_size":     len(X_val),
             "test_size":    len(X_test),
             "cv_folds":     CV_FOLDS,
             "random_state": RANDOM_STATE,
@@ -348,19 +382,21 @@ def train():
             "model":         INDOBERT_MODEL,
             "embedding_dim": X.shape[1],
             "train_size":    len(X_train),
+            "val_size":      len(X_val),
             "test_size":     len(X_test),
             "dataset_rows":  len(df),
             "cv_folds":      CV_FOLDS,
         })
 
         # Train 3 classifiers
-        for target, y_train, y_test in [
-            ('category', y_cat_train, y_cat_test),
-            ('priority', y_pri_train, y_pri_test),
-            ('pic',      y_pic_train, y_pic_test),
+        for target, y_train, y_val, y_test in [
+            ('category', y_cat_train, y_cat_val, y_cat_test),
+            ('priority', y_pri_train, y_pri_val, y_pri_test),
+            ('pic',      y_pic_train, y_pic_val, y_pic_test),
         ]:
             clf, metrics = train_classifier(
                 X_train, y_train,
+                X_val,   y_val,
                 X_test,  y_test,
                 target,  run
             )

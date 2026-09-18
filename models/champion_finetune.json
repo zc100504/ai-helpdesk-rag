@@ -1,0 +1,12 @@
+{
+  "run_name": "run5_lr2e5_ep5",
+  "config": {
+    "lr": 2e-05,
+    "epochs": 5,
+    "batch_size": 8,
+    "name": "run5_lr2e5_ep5"
+  },
+  "test_f1": 0.7393555324290252,
+  "best_val_f1": 0.6829310111141231,
+  "model_path": "models\\indobert_run5_lr2e5_ep5.pt"
+}
