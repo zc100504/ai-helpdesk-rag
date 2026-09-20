@@ -1,368 +1,546 @@
-"""
-Generates data/training_data.csv for the ML ticket-triage model.
-
-No API calls — every sentence is built locally from hand-written
-Indonesian/English template strings, varied with place-name substitution
-so every row is unique text while staying within the fixed
-category -> priority / category -> PIC scheme used by the project.
-
-Run:
-    python data/generate_dataset.py
-"""
-
-import csv
+import os
+import sys
+import json
+import time
+import pandas as pd
+import requests
 from pathlib import Path
+from dotenv import load_dotenv
 
-OUT_PATH = Path(__file__).parent / "training_data.csv"
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-# ── Fixed category -> PIC mapping (from project document) ──────────────────
-CATEGORY_PIC = {
-    "Desa Tanpa Kemiskinan":                        "Kasi Kesejahteraan",
-    "Desa Tanpa Kelaparan":                         "Kasi Kesejahteraan",
-    "Desa Sehat dan Sejahtera":                     "Kasi Kesejahteraan",
-    "Pendidikan Desa Berkualitas":                  "Sekretaris Desa",
-    "Keterlibatan Perempuan Desa":                  "Sekretaris Desa",
-    "Desa Layak Air Bersih dan Sanitasi":           "Kasi Pelayanan",
-    "Desa Berenergi Bersih dan Terbarukan":         "Kasi Pelayanan",
-    "Pertumbuhan Ekonomi Desa Merata":               "Sekretaris Desa",
-    "Infrastruktur dan Inovasi Desa":               "Kasi Pelayanan",
-    "Desa Tanpa Kesenjangan":                       "Kasi Pemerintahan",
-    "Kawasan Pemukiman Desa Aman dan Nyaman":       "Kasi Pelayanan",
-    "Konsumsi dan Produksi Desa Sadar Lingkungan":  "Kasi Pelayanan",
-    "Desa Tanggap Pertumbuhan Iklim":               "Kasi Pelayanan",
-    "Desa Peduli Lingkungan Laut":                  "Kasi Pelayanan",
-    "Desa Peduli Lingkungan Darat":                 "Kasi Pelayanan",
-    "Desa Damai Berkeadilan":                       "Kasi Pemerintahan",
-    "Kemitraan untuk Pembangunan Desa":             "Sekretaris Desa",
-    "Kelembagaan Desa Dinamis dan Budaya Adaptif":  "Sekretaris Desa",
-}
+load_dotenv()
 
-# ── Place-name pools used to vary sentences (keeps every row unique text) ──
-PLACES_ID = [
-    "Gang Nyoman Kajeng", "Banjar Kelodan", "Banjar Trinasa", "Banjar Tengah",
-    "Banjar Dukuh", "Banjar Munduk", "dekat Pura Dalem", "dekat Pura Puseh",
-    "Jalan Merdeka", "dekat balai desa", "dekat Jembatan Tukad Yeh",
-    "dekat pasar desa", "Banjar Sari", "Banjar Kaja", "Dusun Delod Sema",
-    "dekat SD Negeri 1 Punggul", "dekat kantor desa", "Banjar Kangin",
+GEMINI_KEY = os.getenv('GEMINI_API_KEY')
+GEMINI_URL = (
+    "https://generativelanguage.googleapis.com"
+    "/v1beta/models/gemini-3.5-flash-lite"
+    ":generateContent?key=" + GEMINI_KEY
+)
+
+# ── Category config ──────────────────────
+CATEGORIES = [
+    # Single consolidated → 1000 each
+    {
+        "category": "Infrastruktur dan Inovasi Desa",
+        "pic": "Kasi Pelayanan",
+        "target": 1000,
+        "priorities": {"darurat":80,"tinggi":220,
+                       "sedang":400,"rendah":300}
+    },
+    {
+        "category": "Desa Layak Air Bersih dan Sanitasi",
+        "pic": "Kasi Pelayanan",
+        "target": 1000,
+        "priorities": {"darurat":75,"tinggi":210,
+                       "sedang":415,"rendah":300}
+    },
+    {
+        "category": "Desa Berenergi Bersih dan Terbarukan",
+        "pic": "Kasi Pelayanan",
+        "target": 1000,
+        "priorities": {"darurat":50,"tinggi":200,
+                       "sedang":425,"rendah":325}
+    },
+    {
+        "category": "Kawasan Pemukiman Desa Aman dan Nyaman",
+        "pic": "Kasi Pelayanan",
+        "target": 1000,
+        "priorities": {"darurat":70,"tinggi":210,
+                       "sedang":415,"rendah":305}
+    },
+    {
+        "category": "Kelembagaan Desa Dinamis dan Budaya Adaptif",
+        "pic": "Sekretaris Desa",
+        "target": 1000,
+        "priorities": {"darurat":30,"tinggi":170,
+                       "sedang":450,"rendah":350}
+    },
+
+    # Lingkungan Hidup (4 merged) → 250 each = 1000
+    {
+        "category": "Konsumsi dan Produksi Desa Sadar Lingkungan",
+        "pic": "Kasi Pelayanan",
+        "target": 250,
+        "priorities": {"darurat":15,"tinggi":50,
+                       "sedang":110,"rendah":75}
+    },
+    {
+        "category": "Desa Tanggap Pertumbuhan Iklim",
+        "pic": "Kasi Pelayanan",
+        "target": 250,
+        "priorities": {"darurat":15,"tinggi":50,
+                       "sedang":110,"rendah":75}
+    },
+    {
+        "category": "Desa Peduli Lingkungan Laut",
+        "pic": "Kasi Pelayanan",
+        "target": 250,
+        "priorities": {"darurat":10,"tinggi":45,
+                       "sedang":115,"rendah":80}
+    },
+    {
+        "category": "Desa Peduli Lingkungan Darat",
+        "pic": "Kasi Pelayanan",
+        "target": 250,
+        "priorities": {"darurat":10,"tinggi":45,
+                       "sedang":115,"rendah":80}
+    },
+
+    # Kesehatan (3 merged) → 333/334 each = 1000
+    {
+        "category": "Desa Sehat dan Sejahtera",
+        "pic": "Kasi Kesejahteraan",
+        "target": 333,
+        "priorities": {"darurat":20,"tinggi":66,
+                       "sedang":147,"rendah":100}
+    },
+    {
+        "category": "Desa Tanpa Kemiskinan",
+        "pic": "Kasi Kesejahteraan",
+        "target": 333,
+        "priorities": {"darurat":20,"tinggi":66,
+                       "sedang":147,"rendah":100}
+    },
+    {
+        "category": "Desa Tanpa Kelaparan",
+        "pic": "Kasi Kesejahteraan",
+        "target": 334,
+        "priorities": {"darurat":20,"tinggi":67,
+                       "sedang":147,"rendah":100}
+    },
+
+    # Tata Kelola (2 merged) → 500 each = 1000
+    {
+        "category": "Desa Damai Berkeadilan",
+        "pic": "Kasi Pemerintahan",
+        "target": 500,
+        "priorities": {"darurat":25,"tinggi":100,
+                       "sedang":220,"rendah":155}
+    },
+    {
+        "category": "Desa Tanpa Kesenjangan",
+        "pic": "Kasi Pemerintahan",
+        "target": 500,
+        "priorities": {"darurat":20,"tinggi":95,
+                       "sedang":225,"rendah":160}
+    },
+
+    # Ekonomi (2 merged) → 500 each = 1000
+    {
+        "category": "Pertumbuhan Ekonomi Desa Merata",
+        "pic": "Sekretaris Desa",
+        "target": 500,
+        "priorities": {"darurat":20,"tinggi":95,
+                       "sedang":225,"rendah":160}
+    },
+    {
+        "category": "Kemitraan untuk Pembangunan Desa",
+        "pic": "Sekretaris Desa",
+        "target": 500,
+        "priorities": {"darurat":20,"tinggi":95,
+                       "sedang":225,"rendah":160}
+    },
+
+    # Pendidikan (2 merged) → 500 each = 1000
+    {
+        "category": "Pendidikan Desa Berkualitas",
+        "pic": "Sekretaris Desa",
+        "target": 500,
+        "priorities": {"darurat":25,"tinggi":97,
+                       "sedang":220,"rendah":158}
+    },
+    {
+        "category": "Keterlibatan Perempuan Desa",
+        "pic": "Sekretaris Desa",
+        "target": 500,
+        "priorities": {"darurat":15,"tinggi":90,
+                       "sedang":230,"rendah":165}
+    },
 ]
-PLACES_EN = [
-    "near the main temple entrance", "on the path to the rice terraces",
-    "close to my homestay", "along the beach road", "near the village market",
-    "on the way to the waterfall", "near the football field",
-    "close to the coffee plantation", "near the river crossing",
-    "at the village entrance", "near the yoga retreat",
-    "along the main street", "close to the school",
+# Original total: 9167 rows
+# After apply_mapping: ~1000 per consolidated category
+
+VALID_CATEGORIES = {cat['category']
+                    for cat in CATEGORIES}
+
+# Real Desa Punggul context
+LOCATIONS = [
+    "Banjar Kelodan", "Banjar Tengah", "Banjar Kaja",
+    "Banjar Kelod", "Jalan Raya Punggul",
+    "Jalan Raya Abiansemal", "Gang Nyoman",
+    "Gang Ketut", "Punggul", "Sempidi",
+    "Blahkiuh", "Darmasaba", "Bongkasa",
+    "Mengwi", "Sangeh", "Sibangkaja"
 ]
 
-# ── Per-category (id_templates, en_templates, id_count, en_count) ──────────
-# Each template is (text_with_{p}_placeholder, priority)
-CATEGORY_DATA = {
-
-    "Desa Tanpa Kemiskinan": {
-        "id": [
-            ("Mohon bantuan sembako untuk keluarga kurang mampu di {p} yang terdampak PHK bulan lalu", "sedang"),
-            ("Keluarga lansia sebatang kara di {p} sangat memerlukan bantuan sosial segera", "tinggi"),
-            ("Usulan program bantuan modal usaha kecil untuk warga miskin di {p}", "rendah"),
-            ("Ada keluarga di {p} yang rumahnya nyaris roboh dan tidak mampu memperbaiki sendiri", "tinggi"),
-        ],
-        "en": [
-            ("A family {p} lost their income and urgently needs basic food assistance", "sedang"),
-            ("I noticed an elderly resident {p} living in very poor conditions who may need help", "tinggi"),
-            ("Suggestion to set up a small business support fund for low income families {p}", "rendah"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Desa Tanpa Kelaparan": {
-        "id": [
-            ("Stok bantuan pangan di lumbung desa {p} sudah hampir habis mohon segera diisi ulang", "tinggi"),
-            ("Beberapa keluarga di {p} kesulitan pangan sejak gagal panen bulan lalu", "tinggi"),
-            ("Usulan program dapur umum mingguan untuk warga lansia di {p}", "rendah"),
-            ("Anak-anak di {p} terlihat kekurangan gizi mohon perhatian dari posyandu", "darurat"),
-        ],
-        "en": [
-            ("Local farmers {p} reported a bad harvest and some families may run out of food soon", "tinggi"),
-            ("I heard from villagers {p} that the community food stock is running very low", "sedang"),
-            ("Suggestion to organize a community food bank {p} to help families in need", "rendah"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Desa Sehat dan Sejahtera": {
-        "id": [
-            ("Mohon jadwal posyandu bulan ini di {p} dipublikasikan lebih awal banyak ibu yang tidak tahu", "rendah"),
-            ("Fasilitas puskesmas pembantu di {p} kekurangan obat-obatan dasar sudah dua minggu", "tinggi"),
-            ("Ada wabah demam berdarah di sekitar {p} mohon fogging segera dilakukan", "darurat"),
-            ("Usulan penambahan tenaga bidan desa untuk melayani warga di {p}", "sedang"),
-        ],
-        "en": [
-            ("The public toilet {p} is broken and very dirty please fix it for visitors and residents", "sedang"),
-            ("I saw a lot of mosquitoes breeding in stagnant water {p} which could spread dengue fever", "tinggi"),
-            ("Suggestion to add a small first aid clinic {p} for tourists and villagers", "rendah"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Pendidikan Desa Berkualitas": {
-        "id": [
-            ("Usulan pengadaan perpustakaan desa di {p} untuk anak-anak agar bisa belajar dengan baik", "rendah"),
-            ("Atap ruang kelas SD di {p} bocor parah setiap kali hujan mengganggu belajar mengajar", "tinggi"),
-            ("Mohon bantuan seragam sekolah untuk anak yatim di {p} yang tidak mampu", "sedang"),
-            ("Usulan kelas komputer gratis untuk anak-anak muda di {p}", "rendah"),
-        ],
-        "en": [
-            ("The village school {p} needs more books and learning materials for the children", "rendah"),
-            ("I noticed the school roof {p} is damaged and leaking during rain which is unsafe", "tinggi"),
-            ("Suggestion to start a volunteer English class for local students {p}", "rendah"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Keterlibatan Perempuan Desa": {
-        "id": [
-            ("Mohon dukungan pelatihan keterampilan menjahit untuk ibu-ibu PKK di {p}", "rendah"),
-            ("Usulan agar lebih banyak perempuan dilibatkan dalam rapat pengambilan keputusan di {p}", "rendah"),
-            ("Kelompok ibu-ibu di {p} membutuhkan modal untuk usaha kerajinan tangan", "sedang"),
-            ("Mohon diadakan pelatihan kewirausahaan khusus perempuan di Banjar {p}", "rendah"),
-        ],
-        "en": [
-            ("Suggestion to support a women's craft cooperative {p} with small business training", "rendah"),
-            ("The local women's group {p} is asking for more representation in village meetings", "rendah"),
-            ("I met a group of women {p} who want funding for a handicraft workshop", "sedang"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Desa Layak Air Bersih dan Sanitasi": {
-        "id": [
-            ("Pipa air PDAM bocor di {p} sudah 3 hari air kotor mengalir ke jalan", "tinggi"),
-            ("Air sumur warga di {p} berbau dan berwarna keruh sejak seminggu terakhir", "tinggi"),
-            ("Mohon pembangunan MCK umum di {p} karena banyak warga belum punya kamar mandi layak", "sedang"),
-            ("Sambungan air bersih di {p} mati total sejak kemarin warga kesulitan air", "darurat"),
-        ],
-        "en": [
-            ("Water from the tap {p} is brown and smells bad cannot use for drinking", "tinggi"),
-            ("The public water supply {p} has been cut off since yesterday and residents are worried", "darurat"),
-            ("Suggestion to build a better public restroom facility {p} for cleanliness", "sedang"),
-        ],
-        "id_n": 12, "en_n": 5,
-    },
-
-    "Desa Berenergi Bersih dan Terbarukan": {
-        "id": [
-            ("Lampu PJU di jalan {p} sudah mati lebih dari seminggu berbahaya malam hari", "sedang"),
-            ("Listrik di {p} sering padam tiba-tiba beberapa kali seminggu mengganggu warga", "tinggi"),
-            ("Usulan pemasangan panel surya untuk penerangan jalan di {p}", "rendah"),
-            ("Kabel listrik yang menjuntai rendah di {p} sangat berbahaya bagi pejalan kaki", "darurat"),
-        ],
-        "en": [
-            ("Street lights {p} are all broken making it very unsafe to walk at night", "sedang"),
-            ("The electricity {p} keeps cutting out several times a week which is frustrating", "tinggi"),
-            ("Suggestion to install solar lighting {p} to save energy and improve safety", "rendah"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Pertumbuhan Ekonomi Desa Merata": {
-        "id": [
-            ("Usulan pembukaan pasar desa setiap hari Minggu di {p} untuk mendukung UMKM warga lokal", "rendah"),
-            ("Mohon bantuan pemasaran online untuk produk kerajinan warga di {p}", "rendah"),
-            ("Pedagang kecil di {p} membutuhkan tempat berjualan yang lebih layak", "sedang"),
-            ("Usulan pelatihan digital marketing untuk pelaku UMKM di {p}", "rendah"),
-        ],
-        "en": [
-            ("Suggestion to create a weekend farmers market {p} to support local small businesses", "rendah"),
-            ("Local shop owners {p} need help promoting their products to tourists online", "rendah"),
-            ("Small vendors {p} are asking for a proper covered stall area to sell their goods", "sedang"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Infrastruktur dan Inovasi Desa": {
-        "id": [
-            ("Jalan di {p} rusak parah berlubang dan banjir saat hujan deras", "tinggi"),
-            ("Jembatan penghubung di {p} retak dan bergoyang saat dilewati kendaraan berat", "darurat"),
-            ("Mohon perbaikan gorong-gorong yang jebol di {p} sebelum musim hujan tiba", "sedang"),
-            ("Usulan pemasangan internet wifi gratis di balai desa {p} untuk warga", "rendah"),
-        ],
-        "en": [
-            ("The road {p} has dangerous potholes that damaged my rental scooter", "tinggi"),
-            ("The walking path {p} is very slippery and has no safety railing which is dangerous", "tinggi"),
-            ("The bridge {p} looks cracked and unstable when vehicles cross it", "darurat"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Desa Tanpa Kesenjangan": {
-        "id": [
-            ("Warga difabel di {p} kesulitan akses ke balai desa tidak ada jalan yang ramah difabel", "sedang"),
-            ("Keluarga di {p} merasa bantuan desa hanya diberikan ke kelompok tertentu saja mohon pemerataan", "sedang"),
-            ("Mohon perhatian khusus untuk keluarga difabel di {p} yang belum terdata bantuan sosial", "tinggi"),
-            ("Usulan pembangunan akses jalan ramah kursi roda menuju posyandu di {p}", "rendah"),
-        ],
-        "en": [
-            ("I noticed there is no wheelchair access at the village hall {p} which excludes disabled residents", "sedang"),
-            ("A family {p} mentioned they feel left out of village assistance programs", "sedang"),
-            ("Suggestion to make public facilities {p} more accessible for elderly and disabled villagers", "rendah"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Kawasan Pemukiman Desa Aman dan Nyaman": {
-        "id": [
-            ("Drainase di {p} tersumbat sampah menyebabkan banjir setiap kali hujan", "tinggi"),
-            ("Pemukiman padat di {p} rawan kebakaran karena kabel listrik semrawut", "darurat"),
-            ("Mohon penambahan lampu penerangan di gang sempit {p} yang gelap dan rawan", "sedang"),
-            ("Got di depan rumah warga {p} meluap dan menggenangi halaman setiap hujan deras", "sedang"),
-        ],
-        "en": [
-            ("The drainage ditch {p} overflows every time it rains flooding the path", "sedang"),
-            ("I noticed exposed electrical wiring {p} in a crowded residential area which looks like a fire risk", "darurat"),
-            ("Suggestion to add more street lighting {p} for a safer neighborhood at night", "rendah"),
-        ],
-        "id_n": 12, "en_n": 5,
-    },
-
-    "Konsumsi dan Produksi Desa Sadar Lingkungan": {
-        "id": [
-            ("Tidak ada tempat sampah terpisah untuk organik dan plastik di {p} sampah bercampur semua", "rendah"),
-            ("Pembakaran sampah plastik di {p} setiap sore mengganggu pernapasan warga sekitar", "tinggi"),
-            ("Usulan program bank sampah untuk mendaur ulang plastik di {p}", "rendah"),
-            ("Limbah rumah tangga dibuang sembarangan di {p} mencemari selokan warga", "sedang"),
-        ],
-        "en": [
-            ("Suggestion to set up recycling bins {p} to separate plastic and organic waste", "rendah"),
-            ("I saw people burning plastic waste {p} every evening which creates bad smelling smoke", "tinggi"),
-            ("Household waste is being dumped carelessly {p} polluting the small canal there", "sedang"),
-        ],
-        "id_n": 11, "en_n": 6,
-    },
-
-    "Desa Tanggap Pertumbuhan Iklim": {
-        "id": [
-            ("Ada pohon besar di {p} rawan tumbang saat angin kencang mohon segera ditangani", "darurat"),
-            ("Bencana tanah longsor kecil di lereng dekat {p} perlu penanganan segera", "darurat"),
-            ("Cuaca ekstrem menyebabkan banjir bandang mendadak di {p} beberapa rumah terendam", "darurat"),
-            ("Mohon sosialisasi mitigasi bencana kekeringan untuk warga di {p} musim kemarau ini", "sedang"),
-        ],
-        "en": [
-            ("There is a large fallen tree blocking the road {p} after last night's storm", "darurat"),
-            ("I noticed a small landslide on the hillside {p} that looks unstable after heavy rain", "darurat"),
-            ("Flash flooding {p} affected several houses during the sudden heavy storm yesterday", "darurat"),
-        ],
-        "id_n": 11, "en_n": 5,
-    },
-
-    "Desa Peduli Lingkungan Laut": {
-        "id": [
-            ("Sampah plastik menumpuk di sungai dekat {p} sudah sangat mencemari lingkungan", "tinggi"),
-            ("Nelayan setempat mengeluhkan hasil tangkapan menurun akibat pencemaran di sekitar {p}", "sedang"),
-            ("Mohon pembersihan rutin sampah di aliran sungai menuju laut dekat {p}", "sedang"),
-            ("Terumbu karang di sekitar {p} rusak akibat jangkar kapal wisata sembarangan", "tinggi"),
-        ],
-        "en": [
-            ("Plastic waste is floating in the river {p} very bad for the environment and tourists", "tinggi"),
-            ("Local fishermen {p} say their catch has dropped because of pollution in the water", "sedang"),
-            ("I noticed coral damage {p} that seems to be caused by tourist boat anchors", "tinggi"),
-        ],
-        "id_n": 11, "en_n": 5,
-    },
-
-    "Desa Peduli Lingkungan Darat": {
-        "id": [
-            ("Penebangan pohon liar di area hutan {p} perlu ditindak sebelum semakin parah", "tinggi"),
-            ("Lahan hijau di {p} mulai gundul akibat pembukaan lahan tanpa izin", "sedang"),
-            ("Mohon penanaman pohon kembali di area bekas kebakaran dekat {p}", "rendah"),
-            ("Satwa liar di sekitar hutan {p} mulai terganggu akibat pembangunan tanpa kajian lingkungan", "sedang"),
-        ],
-        "en": [
-            ("Illegal dumping of construction waste near the forest area {p} is destroying the natural scenery", "sedang"),
-            ("I saw trees being cut down illegally {p} which seems to be harming the local ecosystem", "tinggi"),
-            ("Suggestion to start a reforestation program {p} where the land was recently cleared", "rendah"),
-        ],
-        "id_n": 11, "en_n": 5,
-    },
-
-    "Desa Damai Berkeadilan": {
-        "id": [
-            ("Perselisihan batas tanah antara dua keluarga di {p} mohon mediasi dari desa", "sedang"),
-            ("Ada laporan pungutan liar oleh oknum di {p} mohon ditindaklanjuti secara transparan", "tinggi"),
-            ("Konflik antar warga terkait hak pengairan sawah di {p} perlu penyelesaian adil", "sedang"),
-            ("Mohon transparansi penggunaan dana desa untuk pembangunan di {p}", "rendah"),
-        ],
-        "en": [
-            ("There is a land boundary dispute between two neighbors {p} that needs village mediation", "sedang"),
-            ("I heard a report of an unofficial illegal fee being collected {p} which seems suspicious", "tinggi"),
-            ("Suggestion for more transparency about how village funds are used {p}", "rendah"),
-        ],
-        "id_n": 11, "en_n": 5,
-    },
-
-    "Kemitraan untuk Pembangunan Desa": {
-        "id": [
-            ("Usulan kerja sama dengan LSM lingkungan untuk program bersih-bersih di {p}", "rendah"),
-            ("Mohon desa menjajaki kemitraan dengan perusahaan swasta untuk pelatihan kerja warga {p}", "rendah"),
-            ("Usulan kolaborasi dengan universitas untuk program pemberdayaan masyarakat di {p}", "rendah"),
-            ("Kelompok tani di {p} ingin bermitra dengan koperasi kabupaten untuk distribusi hasil panen", "sedang"),
-        ],
-        "en": [
-            ("Suggestion for the village to partner with an NGO for an environmental cleanup program {p}", "rendah"),
-            ("I think a partnership with a local business could help fund job training {p}", "rendah"),
-            ("The farmer group {p} wants to collaborate with a regional cooperative for better market access", "sedang"),
-        ],
-        "id_n": 11, "en_n": 5,
-    },
-
-    "Kelembagaan Desa Dinamis dan Budaya Adaptif": {
-        "id": [
-            ("Usulan pembaruan struktur pengurus banjar adat di {p} agar lebih aktif melayani warga", "rendah"),
-            ("Mohon jadwal kegiatan adat di {p} dipublikasikan secara rutin di papan pengumuman desa", "rendah"),
-            ("Balai budaya di {p} sudah lama tidak digunakan mohon dihidupkan kembali untuk kegiatan warga", "sedang"),
-            ("Usulan pelatihan tari dan gamelan tradisional untuk generasi muda di {p}", "rendah"),
-        ],
-        "en": [
-            ("Suggestion to add English information signs at the cultural sites {p}", "rendah"),
-            ("The traditional cultural hall {p} seems unused and could host more community events", "sedang"),
-            ("I would love to see a schedule of local ceremonies {p} published for visitors and residents", "rendah"),
-        ],
-        "id_n": 11, "en_n": 5,
-    },
-}
+REAL_SUGGESTIONS = [
+    "ruang pertemuan kurang memadahi",
+    "kawasan tanpa rokok di kantor perbekel",
+    "koordinasi dengan pustu dan puskesmas",
+    "inovasi layanan berbasis digital",
+    "pembinaan BUMDesa lebih ditingkatkan",
+    "posisi absen perlu ditinjau",
+    "layanan lebih cepat dan responsif",
+]
 
 
-def gen_rows(templates, places, n):
-    """Cycle templates and places to produce n unique (text, priority) rows."""
-    rows = []
-    for i in range(n):
-        text, priority = templates[i % len(templates)]
-        place = places[i % len(places)]
-        rows.append((text.format(p=place), priority))
-    return rows
+def call_gemini(prompt: str,
+                retries: int = 3) -> str:
+    """Call Gemini API with retry on 429."""
+    for attempt in range(retries):
+        try:
+            resp = requests.post(
+                GEMINI_URL,
+                json={
+                    "contents": [{
+                        "parts": [{"text": prompt}]
+                    }],
+                    "generationConfig": {
+                        "temperature": 0.9,
+                        "maxOutputTokens": 4000,
+                    }
+                },
+                timeout=30
+            )
+            if resp.status_code == 200:
+                return (resp.json()
+                    ['candidates'][0]
+                    ['content']['parts'][0]['text']
+                    .strip())
+            elif resp.status_code == 429:
+                wait = (attempt + 1) * 20
+                print(f"    Rate limited, "
+                      f"waiting {wait}s...")
+                time.sleep(wait)
+            else:
+                print(f"    Error {resp.status_code}")
+                time.sleep(5)
+        except Exception as e:
+            print(f"    Exception: {e}")
+            time.sleep(5)
+    return ""
 
 
-def main():
-    rows = []
-    for category, spec in CATEGORY_DATA.items():
-        pic = CATEGORY_PIC[category]
+def generate_batch(
+    category: str,
+    pic: str,
+    priorities: dict,
+    batch_size: int = 20
+) -> list[dict]:
+    """Generate one batch of tickets via Gemini."""
 
-        id_rows = gen_rows(spec["id"], PLACES_ID, spec["id_n"])
-        for text, priority in id_rows:
-            rows.append([text, category, priority, pic])
+    # Build priority instruction
+    priority_list = []
+    for p, count in priorities.items():
+        if count > 0:
+            priority_list.append(
+                f"{count} dengan prioritas {p}")
+    priority_str = ", ".join(priority_list)
 
-        en_rows = gen_rows(spec["en"], PLACES_EN, spec["en_n"])
-        for text, priority in en_rows:
-            rows.append([text, category, priority, pic])
+    prompt = f"""Kamu adalah generator data
+pelatihan untuk sistem helpdesk Desa Punggul,
+Badung, Bali, Indonesia.
 
-    assert len(rows) == 300, f"Expected 300 rows, got {len(rows)}"
-    assert len(set(r[0] for r in rows)) == 300, "Duplicate text rows found"
+Hasilkan tepat {batch_size} tiket pengaduan
+warga yang realistis dalam Bahasa Indonesia.
 
-    with open(OUT_PATH, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(["text", "category", "priority", "pic"])
-        writer.writerows(rows)
+Kategori: {category}
+PIC yang bertanggung jawab: {pic}
+Distribusi prioritas yang harus diikuti:
+{priority_str}
 
-    print(f"Wrote {len(rows)} rows to {OUT_PATH}")
+Lokasi nyata yang bisa digunakan:
+{', '.join(LOCATIONS)}
+
+Referensi gaya penulisan nyata dari warga
+Desa Punggul:
+{chr(10).join('- ' + s for s in REAL_SUGGESTIONS)}
+
+Aturan penting:
+1. Semua teks dalam Bahasa Indonesia
+2. Variasikan gaya penulisan:
+   - Formal: "Dengan hormat, saya warga..."
+   - Semi-formal: "Selamat pagi, mohon bantuan..."
+   - Informal: "Pak/Bu, mau lapor nih..."
+   - Sangat informal/dialek: "Tolong dong..."
+3. Gunakan lokasi nyata di atas
+4. Minimum 15 kata, maksimum 60 kata per tiket
+5. Setiap tiket harus unik dan berbeda
+6. Sesuaikan isi dengan kategori dan prioritas:
+   - darurat: ancaman keselamatan mendesak
+   - tinggi: masalah serius dampak besar
+   - sedang: masalah normal perlu ditangani
+   - rendah: saran atau pertanyaan informasi
+7. Sertakan detail spesifik: lokasi, durasi,
+   dampak, nama banjar/jalan
+
+Kembalikan HANYA array JSON tanpa penjelasan:
+[
+  {{
+    "text": "teks pengaduan di sini",
+    "category": "{category}",
+    "priority": "tinggi",
+    "pic": "{pic}"
+  }}
+]
+
+Pastikan total ada tepat {batch_size} objek
+dalam array dan distribusi prioritas sesuai.
+"""
+
+    raw = call_gemini(prompt)
+    if not raw:
+        return []
+
+    # Parse JSON — handle markdown code blocks
+    raw = raw.strip()
+    if raw.startswith('```'):
+        lines = raw.split('\n')
+        raw = '\n'.join(lines[1:-1])
+
+    try:
+        data = json.loads(raw)
+        if isinstance(data, list):
+            # Validate each row
+            valid = []
+            for item in data:
+                if (isinstance(item, dict) and
+                    'text' in item and
+                    'category' in item and
+                    'priority' in item and
+                    'pic' in item and
+                    len(item['text'].split()) >= 10):
+                    valid.append(item)
+
+            # Reject rows with invalid category names
+            valid = [
+                item for item in valid
+                if item.get('category') in VALID_CATEGORIES
+            ]
+
+            # Remove unexpected keys
+            valid = [
+                {k: v for k, v in item.items()
+                 if k in {'text', 'category', 'priority', 'pic'}}
+                for item in valid
+            ]
+            return valid
+    except json.JSONDecodeError as e:
+        print(f"    JSON parse error: {e}")
+        print(f"    Raw: {raw[:200]}")
+
+    return []
+
+
+def scale_priorities(priorities: dict, needed: int) -> dict:
+    """Proportionally scale a priority distribution to sum to `needed`."""
+    original_total = sum(priorities.values())
+    if needed <= 0 or original_total == 0:
+        return {p: 0 for p in priorities}
+
+    raw = {p: needed * v / original_total
+           for p, v in priorities.items()}
+    scaled = {p: int(raw[p]) for p in raw}
+    remainder = needed - sum(scaled.values())
+
+    # Give leftover rows to the priorities with the largest fractional part
+    fracs = sorted(
+        raw.items(),
+        key=lambda x: x[1] - int(x[1]),
+        reverse=True
+    )
+    i = 0
+    while remainder > 0:
+        p = fracs[i % len(fracs)][0]
+        scaled[p] += 1
+        remainder -= 1
+        i += 1
+
+    return scaled
+
+
+def generate_category_rows(
+    category: str,
+    pic: str,
+    target: int,
+    priorities: dict
+) -> list[dict]:
+    """Generate `target` rows for one category, honoring the priority mix."""
+    cat_rows = []
+    batch_size = 20
+    attempts = 0
+    max_attempts = (target // batch_size + 3) * 2
+
+    while (len(cat_rows) < target and
+           attempts < max_attempts):
+        remaining = target - len(cat_rows)
+        current_batch = min(
+            batch_size, remaining + 5)
+
+        # Adjust priorities for remaining rows
+        current_priorities = {}
+        generated_by_priority = {}
+        for p in priorities:
+            generated_by_priority[p] = sum(
+                1 for r in cat_rows
+                if r.get('priority') == p)
+
+        for p, total_needed in priorities.items():
+            already = generated_by_priority.get(
+                p, 0)
+            still_needed = max(
+                0, total_needed - already)
+            current_priorities[p] = still_needed
+
+        batch = generate_batch(
+            category, pic,
+            current_priorities,
+            current_batch
+        )
+
+        if batch:
+            cat_rows.extend(batch)
+            print(f"  Generated {len(cat_rows)}"
+                  f"/{target} rows...")
+        else:
+            print(f"  Batch failed, retrying...")
+
+        attempts += 1
+        time.sleep(5)  # Rate limit buffer
+
+    # Trim to exact target
+    return cat_rows[:target]
+
+
+def generate_all() -> pd.DataFrame:
+    """Generate all rows from scratch."""
+    all_rows = []
+    total_target = sum(
+        c['target'] for c in CATEGORIES)
+
+    print(f"Generating {total_target} rows "
+          f"across {len(CATEGORIES)} categories")
+    print("=" * 50)
+
+    for cat_config in CATEGORIES:
+        category = cat_config['category']
+        pic = cat_config['pic']
+        target = cat_config['target']
+        priorities = cat_config['priorities']
+
+        print(f"\n[{category}]")
+        print(f"  Target: {target} rows")
+
+        cat_rows = generate_category_rows(
+            category, pic, target, priorities)
+        all_rows.extend(cat_rows)
+        print(f"  ✓ Completed: {len(cat_rows)} rows")
+
+    return pd.DataFrame(all_rows)
+
+
+def generate_incremental(existing_df: pd.DataFrame) -> pd.DataFrame:
+    """Top up each category to its configured target, generating only
+    the additional rows needed. Returns just the new rows (not the
+    existing ones)."""
+    new_rows = []
+    total_needed = 0
+
+    print("Topping up existing dataset to new targets")
+    print("=" * 50)
+
+    for cat_config in CATEGORIES:
+        category = cat_config['category']
+        pic = cat_config['pic']
+        target = cat_config['target']
+        priorities = cat_config['priorities']
+
+        existing_count = int(
+            (existing_df['category'] == category).sum())
+        needed = target - existing_count
+
+        print(f"\n[{category}]")
+        print(f"  Existing: {existing_count}, "
+              f"Target: {target}, Needed: {max(0, needed)}")
+
+        if needed <= 0:
+            print(f"  ✓ Already at target, skipping")
+            continue
+
+        total_needed += needed
+        needed_priorities = scale_priorities(priorities, needed)
+        cat_rows = generate_category_rows(
+            category, pic, needed, needed_priorities)
+        new_rows.extend(cat_rows)
+        print(f"  ✓ Completed: {len(cat_rows)} new rows")
+
+    print(f"\nTotal new rows generated: {len(new_rows)} "
+          f"(needed: {total_needed})")
+
+    return pd.DataFrame(new_rows)
+
+
+def verify_dataset(df: pd.DataFrame):
+    """Print verification stats."""
+    print("\n" + "=" * 50)
+    print("DATASET VERIFICATION")
+    print("=" * 50)
+    print(f"Total rows: {len(df)}")
+    print(f"Columns: {list(df.columns)}")
+    print(f"Null values: {df.isnull().sum().to_dict()}")
+    print()
+    print("Category distribution:")
+    print(df['category'].value_counts().to_string())
+    print()
+    print("Priority distribution:")
+    print(df['priority'].value_counts().to_string())
+    print()
+    print("PIC distribution:")
+    print(df['pic'].value_counts().to_string())
+    print()
+    print("Sample rows:")
+    for i, row in df.sample(5).iterrows():
+        print(f"\n  Category: {row['category']}")
+        print(f"  Priority: {row['priority']}")
+        print(f"  PIC: {row['pic']}")
+        print(f"  Text: {row['text'][:100]}...")
 
 
 if __name__ == "__main__":
-    main()
+    # Create output directory
+    Path("data").mkdir(exist_ok=True)
+    output_path = Path("data/training_data.csv")
+
+    print("Desa Punggul ML Training Data Generator")
+    print("Using Gemini API for natural language")
+    print("=" * 50)
+
+    if output_path.exists():
+        # Existing dataset found — top up to new targets and append
+        existing_df = pd.read_csv(output_path)
+        print(f"Loaded existing dataset: "
+              f"{len(existing_df)} rows")
+
+        new_df = generate_incremental(existing_df)
+        df = pd.concat(
+            [existing_df, new_df], ignore_index=True)
+    else:
+        # No existing dataset — generate everything from scratch
+        df = generate_all()
+
+    # Remove duplicates
+    before = len(df)
+    df = df.drop_duplicates(subset=['text'])
+    after = len(df)
+    if before != after:
+        print(f"\nRemoved {before-after} duplicates")
+
+    # Save
+    df.to_csv(output_path, index=False,
+              encoding='utf-8')
+    print(f"\n✓ Saved to {output_path}")
+
+    # Verify
+    verify_dataset(df)
