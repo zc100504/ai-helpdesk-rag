@@ -76,4 +76,12 @@ def apply_mapping(df):
     if unmapped > 0:
         print(f"WARNING: {unmapped} rows "
               f"could not be mapped")
+
+    # Drop rows that could not be mapped
+    before = len(df)
+    df = df.dropna(subset=['category'])
+    dropped = before - len(df)
+    if dropped > 0:
+        print(f'Dropped {dropped} unmapped rows')
+
     return df
