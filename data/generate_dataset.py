@@ -2,6 +2,7 @@ import os
 import sys
 import json
 import time
+import random as _random
 import pandas as pd
 import requests
 from pathlib import Path
@@ -21,14 +22,24 @@ GEMINI_URL = (
 
 # ── Category config ──────────────────────
 CATEGORIES = [
-    # Single consolidated → 1000 each
+    # Infrastruktur dan Pemukiman Desa
+    # (2 originals merged -> 500 each = 1000)
     {
         "category": "Infrastruktur dan Inovasi Desa",
         "pic": "Kasi Pelayanan",
-        "target": 1000,
-        "priorities": {"darurat":80,"tinggi":220,
-                       "sedang":400,"rendah":300}
+        "target": 500,
+        "priorities": {"darurat":40,"tinggi":110,
+                       "sedang":200,"rendah":150}
     },
+    {
+        "category": "Kawasan Pemukiman Desa Aman dan Nyaman",
+        "pic": "Kasi Pelayanan",
+        "target": 500,
+        "priorities": {"darurat":35,"tinggi":105,
+                       "sedang":208,"rendah":152}
+    },
+
+    # Air Bersih (single -> 1000)
     {
         "category": "Desa Layak Air Bersih dan Sanitasi",
         "pic": "Kasi Pelayanan",
@@ -36,26 +47,14 @@ CATEGORIES = [
         "priorities": {"darurat":75,"tinggi":210,
                        "sedang":415,"rendah":300}
     },
+
+    # Energi (single -> 1000)
     {
         "category": "Desa Berenergi Bersih dan Terbarukan",
         "pic": "Kasi Pelayanan",
         "target": 1000,
         "priorities": {"darurat":50,"tinggi":200,
                        "sedang":425,"rendah":325}
-    },
-    {
-        "category": "Kawasan Pemukiman Desa Aman dan Nyaman",
-        "pic": "Kasi Pelayanan",
-        "target": 1000,
-        "priorities": {"darurat":70,"tinggi":210,
-                       "sedang":415,"rendah":305}
-    },
-    {
-        "category": "Kelembagaan Desa Dinamis dan Budaya Adaptif",
-        "pic": "Sekretaris Desa",
-        "target": 1000,
-        "priorities": {"darurat":30,"tinggi":170,
-                       "sedang":450,"rendah":350}
     },
 
     # Lingkungan Hidup (4 merged) → 250 each = 1000
@@ -158,9 +157,28 @@ CATEGORIES = [
         "priorities": {"darurat":15,"tinggi":90,
                        "sedang":230,"rendah":165}
     },
+
+    # Kelembagaan (single -> 1000)
+    {
+        "category": "Kelembagaan Desa Dinamis dan Budaya Adaptif",
+        "pic": "Sekretaris Desa",
+        "target": 1000,
+        "priorities": {"darurat":30,"tinggi":170,
+                       "sedang":450,"rendah":350}
+    },
 ]
-# Original total: 9167 rows
-# After apply_mapping: ~1000 per consolidated category
+# Verify totals:
+# Infrastruktur dan Pemukiman: 500+500 = 1000
+# Air Bersih: 1000
+# Energi: 1000
+# Lingkungan Hidup: 250x4 = 1000
+# Kesehatan: 333+333+334 = 1000
+# Tata Kelola: 500+500 = 1000
+# Ekonomi: 500+500 = 1000
+# Pendidikan: 500+500 = 1000
+# Kelembagaan: 1000
+# Total original: 9000 rows
+# After apply_mapping: 9 x 1000 = 9000
 
 VALID_CATEGORIES = {cat['category']
                     for cat in CATEGORIES}
@@ -173,6 +191,164 @@ LOCATIONS = [
     "Gang Ketut", "Punggul", "Sempidi",
     "Blahkiuh", "Darmasaba", "Bongkasa",
     "Mengwi", "Sangeh", "Sibangkaja"
+]
+
+PERSONAS = [
+    {
+        "name": "Pak Wayan Suardika",
+        "age": 52,
+        "job": "petani",
+        "education": "tidak tamat SD",
+        "background": "Warga asli Banjar Kelodan, "
+                      "Desa Punggul. Petani padi "
+                      "yang sudah tinggal di sini "
+                      "sejak lahir.",
+        "language": "id",
+        "style": "sangat informal, kalimat sangat "
+                 "pendek, tanpa tanda baca, "
+                 "menyebut perbekel/pak perbekel "
+                 "untuk kepala desa, terkadang "
+                 "pakai kata Bali seperti suksma",
+        "example": "pak perbekel tolong jalan di "
+                   "banjar kelodan rusak parah "
+                   "udah lama tdk diperbaiki "
+                   "bahaya buat motor suksma"
+    },
+    {
+        "name": "Ni Kadek Sari",
+        "age": 35,
+        "job": "pedagang pasar",
+        "education": "SMP",
+        "background": "Pedagang di pasar lokal, "
+                      "tinggal di Banjar Tengah. "
+                      "Sangat bergantung pada "
+                      "infrastruktur desa untuk "
+                      "usahanya.",
+        "language": "id",
+        "style": "informal, pakai singkatan "
+                 "(yg, tdk, lg, d, utk), "
+                 "menyebut dampak ke usaha/keluarga, "
+                 "kadang typo ringan",
+        "example": "selamat pagi bu mau lapor "
+                   "air mati lg di banjar tengah "
+                   "udah 2 hari dagangan saya "
+                   "jd tdk bisa cuci tolong y"
+    },
+    {
+        "name": "I Made Yoga Pratama",
+        "age": 22,
+        "job": "mahasiswa Universitas Warmadewa",
+        "education": "S1 (sedang kuliah)",
+        "background": "Mahasiswa dari Desa Punggul "
+                      "yang kuliah di Denpasar. "
+                      "Sering kunjungi desa saat "
+                      "akhir pekan. Melek digital.",
+        "language": "id",
+        "style": "semi-formal, bahasa Indonesia "
+                 "baik tapi santai, kalimat lebih "
+                 "panjang dan detail, kadang sebut "
+                 "konteks digital desa",
+        "example": "Selamat siang, saya warga "
+                   "Desa Punggul yang sedang kuliah "
+                   "di Warmadewa. Ingin melaporkan "
+                   "kondisi jalan di depan kantor "
+                   "desa yang sudah cukup lama "
+                   "tidak diperbaiki dan berbahaya"
+    },
+    {
+        "name": "Pak I Nyoman Gede Artana",
+        "age": 45,
+        "job": "anggota BPD Desa Punggul",
+        "education": "S1",
+        "background": "Anggota Badan Permusyawaratan "
+                      "Desa yang aktif mengikuti "
+                      "perkembangan desa. Sering "
+                      "koordinasi dengan perangkat "
+                      "desa.",
+        "language": "id",
+        "style": "formal dan terstruktur, "
+                 "menyebut peraturan atau perdes, "
+                 "kalimat lengkap dengan tanda baca "
+                 "yang benar, membuka dengan "
+                 "Dengan hormat atau Bersama ini",
+        "example": "Dengan hormat, bersama ini "
+                   "kami dari BPD Desa Punggul "
+                   "menyampaikan pengaduan terkait "
+                   "kondisi infrastruktur di "
+                   "wilayah Banjar Kaja yang "
+                   "perlu mendapat perhatian segera."
+    },
+    {
+        "name": "Mang Ketut Rena",
+        "age": 71,
+        "job": "petani lansia",
+        "education": "tidak sekolah",
+        "background": "Petani tua dari Banjar Kaja "
+                      "yang jarang ke kantor desa. "
+                      "Titip pesan lewat tetangga "
+                      "atau cucu yang ketik untuknya.",
+        "language": "id",
+        "style": "sangat singkat, kosakata "
+                 "sederhana sekali, dialek Bali "
+                 "kuat, pakai matur suksma atau "
+                 "suksma, kadang orang ketiga "
+                 "karena cucu yang ketik",
+        "example": "tolong air di kaja mati "
+                   "sudah lama matur suksma"
+    },
+    {
+        "name": "Luh Putu Aningsih",
+        "age": 29,
+        "job": "guru SD Negeri Punggul",
+        "education": "S1 Pendidikan",
+        "background": "Guru yang tinggal di "
+                      "Banjar Kelod dan mengajar "
+                      "di SDN Punggul. Peduli "
+                      "terhadap keselamatan "
+                      "murid-muridnya.",
+        "language": "id",
+        "style": "profesional tapi hangat, "
+                 "menyebut dampak ke anak-anak "
+                 "atau sekolah, bahasa Indonesia "
+                 "baik, kalimat jelas dan sopan",
+        "example": "Selamat pagi Bapak/Ibu "
+                   "perangkat desa, saya guru "
+                   "SDN Punggul ingin melaporkan "
+                   "kondisi jalan menuju sekolah "
+                   "yang berlubang dan sangat "
+                   "membahayakan siswa kami "
+                   "setiap pagi"
+    },
+    {
+        "name": "Teks Terjemahan (Tamu Asing)",
+        "age": 30,
+        "job": "wisatawan asing yang keluhannya "
+               "diterjemahkan ke Bahasa Indonesia",
+        "education": "university",
+        "background": "Representasi keluhan tamu "
+                      "asing yang sudah diterjemahkan "
+                      "oleh sistem AI ke Bahasa "
+                      "Indonesia formal. Kosakata "
+                      "lebih formal dan struktur "
+                      "kalimat lebih kaku dari "
+                      "penutur asli Indonesia.",
+        "language": "id",
+        "style": "bahasa Indonesia formal dan kaku, "
+                 "terkesan diterjemahkan, kalimat "
+                 "panjang dengan struktur pasif, "
+                 "tidak ada singkatan atau dialek, "
+                 "kosakata formal seperti: pasokan air, "
+                 "akomodasi, terputus-putus, "
+                 "memerlukan perhatian segera, "
+                 "infrastruktur jalan, fasilitas umum",
+        "example": "Pasokan air di tempat saya "
+                   "menginap telah mengalami "
+                   "gangguan selama dua hari "
+                   "terakhir. Kondisi ini sangat "
+                   "mengganggu aktivitas sehari-hari "
+                   "dan memerlukan perhatian segera "
+                   "dari pihak pemerintah desa."
+    },
 ]
 
 REAL_SUGGESTIONS = [
@@ -239,6 +415,29 @@ def generate_batch(
                 f"{count} dengan prioritas {p}")
     priority_str = ", ".join(priority_list)
 
+    # Select random personas for this batch
+    selected = _random.choices(PERSONAS, k=batch_size)
+
+    persona_desc = "\n".join([
+        f"- {p['name']} ({p['age']} th, "
+        f"{p['job']}, pendidikan {p['education']}): "
+        f"gaya {p['style']}"
+        for p in selected[:4]  # show 4 examples
+    ])
+
+    persona_instruction = f"""
+Gunakan variasi gaya penulisan berikut
+untuk membuat data lebih beragam:
+{persona_desc}
+
+Setiap tiket harus mencerminkan gaya yang berbeda:
+- Beberapa sangat informal ("pak tolong dong...")
+- Beberapa formal ("Dengan hormat...")
+- Beberapa dari sudut pandang tamu asing
+  (gaya formal terjemahan, bukan bahasa Inggris)
+- Panjang bervariasi: 15-60 kata
+"""
+
     prompt = f"""Kamu adalah generator data
 pelatihan untuk sistem helpdesk Desa Punggul,
 Badung, Bali, Indonesia.
@@ -257,7 +456,7 @@ Lokasi nyata yang bisa digunakan:
 Referensi gaya penulisan nyata dari warga
 Desa Punggul:
 {chr(10).join('- ' + s for s in REAL_SUGGESTIONS)}
-
+{persona_instruction}
 Aturan penting:
 1. Semua teks dalam Bahasa Indonesia
 2. Variasikan gaya penulisan:

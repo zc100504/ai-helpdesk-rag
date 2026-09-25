@@ -1,20 +1,20 @@
-# Consolidate 18 SDG categories → 10
+# Consolidate 18 SDG categories → 9
 # Based on semantic similarity and same PIC department
 
 CATEGORY_MAPPING = {
-    # Keep as-is (distinct enough)
+    # Infrastruktur + Kawasan merged (same PIC)
     "Infrastruktur dan Inovasi Desa":
-        "Infrastruktur dan Jalan",
+        "Infrastruktur dan Pemukiman Desa",
+    "Kawasan Pemukiman Desa Aman dan Nyaman":
+        "Infrastruktur dan Pemukiman Desa",
+
+    # Unchanged single categories
     "Desa Layak Air Bersih dan Sanitasi":
         "Air Bersih dan Sanitasi",
     "Desa Berenergi Bersih dan Terbarukan":
         "Energi dan Penerangan",
-    "Kawasan Pemukiman Desa Aman dan Nyaman":
-        "Kawasan Pemukiman",
-    "Kelembagaan Desa Dinamis dan Budaya Adaptif":
-        "Kelembagaan Desa",
 
-    # Merge: all environmental — same PIC (Kasi Pelayanan)
+    # Unchanged merged groups
     "Konsumsi dan Produksi Desa Sadar Lingkungan":
         "Lingkungan Hidup",
     "Desa Tanggap Pertumbuhan Iklim":
@@ -24,7 +24,6 @@ CATEGORY_MAPPING = {
     "Desa Peduli Lingkungan Darat":
         "Lingkungan Hidup",
 
-    # Merge: all welfare — same PIC (Kasi Kesejahteraan)
     "Desa Sehat dan Sejahtera":
         "Kesehatan dan Kesejahteraan",
     "Desa Tanpa Kemiskinan":
@@ -32,37 +31,36 @@ CATEGORY_MAPPING = {
     "Desa Tanpa Kelaparan":
         "Kesehatan dan Kesejahteraan",
 
-    # Merge: governance/fairness — same PIC (Kasi Pemerintahan)
     "Desa Damai Berkeadilan":
         "Tata Kelola dan Keadilan",
     "Desa Tanpa Kesenjangan":
         "Tata Kelola dan Keadilan",
 
-    # Merge: economic — same PIC (Sekretaris Desa)
     "Pertumbuhan Ekonomi Desa Merata":
         "Ekonomi dan Koperasi",
     "Kemitraan untuk Pembangunan Desa":
         "Ekonomi dan Koperasi",
 
-    # Merge: education/empowerment — same PIC (Sekretaris Desa)
     "Pendidikan Desa Berkualitas":
         "Pendidikan dan Pemberdayaan",
     "Keterlibatan Perempuan Desa":
         "Pendidikan dan Pemberdayaan",
+
+    "Kelembagaan Desa Dinamis dan Budaya Adaptif":
+        "Kelembagaan Desa",
 }
 
 # Updated PIC mapping for consolidated categories
 CONSOLIDATED_PIC_MAPPING = {
-    "Infrastruktur dan Jalan":       "Kasi Pelayanan",
-    "Air Bersih dan Sanitasi":       "Kasi Pelayanan",
-    "Energi dan Penerangan":         "Kasi Pelayanan",
-    "Kawasan Pemukiman":             "Kasi Pelayanan",
-    "Lingkungan Hidup":              "Kasi Pelayanan",
-    "Kesehatan dan Kesejahteraan":   "Kasi Kesejahteraan",
-    "Tata Kelola dan Keadilan":      "Kasi Pemerintahan",
-    "Ekonomi dan Koperasi":          "Sekretaris Desa",
-    "Pendidikan dan Pemberdayaan":   "Sekretaris Desa",
-    "Kelembagaan Desa":              "Sekretaris Desa",
+    "Infrastruktur dan Pemukiman Desa": "Kasi Pelayanan",
+    "Air Bersih dan Sanitasi":          "Kasi Pelayanan",
+    "Energi dan Penerangan":            "Kasi Pelayanan",
+    "Lingkungan Hidup":                 "Kasi Pelayanan",
+    "Kesehatan dan Kesejahteraan":      "Kasi Kesejahteraan",
+    "Tata Kelola dan Keadilan":         "Kasi Pemerintahan",
+    "Ekonomi dan Koperasi":             "Sekretaris Desa",
+    "Pendidikan dan Pemberdayaan":      "Sekretaris Desa",
+    "Kelembagaan Desa":                 "Sekretaris Desa",
 }
 
 def apply_mapping(df):
