@@ -179,3 +179,16 @@ def chunk_exists(file_name):
     cur.close()
     conn.close()
     return exists
+
+
+def delete_chunks_by_source(source_file):
+    """Remove every chunk (incl. its English summary) of one source document.
+    Used when a resolution document is regenerated for a re-resolved ticket."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM knowledge_base WHERE source_file = %s;", (source_file,))
+    deleted = cur.rowcount
+    conn.commit()
+    cur.close()
+    conn.close()
+    return deleted

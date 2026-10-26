@@ -60,6 +60,14 @@ def get_bm25_index():
     return _bm25_idx, _bm25_ids
 
 
+def invalidate_bm25_index():
+    """Drop the cached BM25 index so the next query rebuilds it.
+    Call after chunks are added/removed (sync-drive, resolution docs)."""
+    global _bm25_idx, _bm25_ids
+    _bm25_idx = None
+    _bm25_ids = None
+
+
 # ── Embedding ─────────────────────────────────────────────────────────────────
 
 def get_embedding(text: str) -> list:
@@ -334,44 +342,52 @@ Return only the question, nothing else."""
     return None
 
 
-def summarise_conversation(messages: list, language: str = "id") -> str:
+def summarise_conversation(messages: list, language: str = "id") -> dict:
     """
-    Summarise a chat conversation into a structured ticket description.
+    Turn a chat conversation into a ticket subject + structured description.
     Called by Laravel (TicketController::create) when a villager opens the
-    ticket form, to pre-fill the description field.
+    ticket form, to pre-fill the subject and description fields.
 
     `messages` is a list of dicts: [{"role": "user"|"assistant", "content": "..."}, ...]
+    Returns {"subject": str | None, "summary": str}.
     Raises on failure (including after exhausting the 429-retry budget) — the
     caller decides how to degrade, same contract as every other endpoint here.
     """
+    import json
+
     conversation = "\n".join(
         f"{'Warga' if m['role'] == 'user' else 'Sari'}: {m['content']}"
         for m in messages
     )
 
-    lang_instruction = "in Bahasa Indonesia" if language == "id" else "in English"
+    lang_name = "Bahasa Indonesia" if language == "id" else "bahasa Inggris"
 
-    prompt = f"""You are a helpdesk assistant summarising a conversation between a village resident and an AI assistant.
+    prompt = f"""Anda adalah asisten helpdesk Desa Punggul. Berikut percakapan antara warga dan asisten AI (Sari).
 
-Conversation:
+Percakapan:
 {conversation}
 
-Task: Summarise this conversation into a clear, structured issue description {lang_instruction}.
+Berdasarkan percakapan di atas, buatlah:
+1. "subject": Judul tiket yang singkat dan spesifik (maksimal 8 kata, dalam {lang_name})
+2. "summary": Ringkasan jelas masalah yang dilaporkan (2-4 kalimat, dalam {lang_name})
 
-Requirements:
-- Maximum 3 sentences
-- Include: main problem, location if mentioned, any urgency indicators
-- Write from the perspective of the resident's issue
-- Be specific and factual — only include what was mentioned
-- Do not include chatbot responses or AI explanations
+Ketentuan summary:
+- Sertakan masalah utama, lokasi jika disebutkan, dan tanda urgensi
+- Tulis dari sudut pandang masalah warga
+- Spesifik dan faktual — hanya yang disebutkan dalam percakapan
+- Jangan sertakan jawaban chatbot atau penjelasan AI
 
-Return only the summary, no labels or headers."""
+Contoh subject yang baik: "Jalan rusak di Banjar Punggul", "Lampu jalan padam sejak 3 hari"
+Contoh subject yang buruk: "Masalah", "Aduan warga"
+
+Balas dalam format JSON saja: {{"subject": "...", "summary": "..."}}"""
 
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.3,
-            "maxOutputTokens": 200,
+            "maxOutputTokens": 300,
+            "responseMimeType": "application/json",
         },
     }
 
@@ -381,9 +397,139 @@ Return only the summary, no labels or headers."""
             time.sleep((attempt + 1) * 10)
             continue
         r.raise_for_status()
-        return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        # Strip ``` fences in case the model adds them anyway
+        if text.startswith("```"):
+            text = text.strip("`").removeprefix("json").strip()
+        data = json.loads(text)
+        break
+    else:
+        raise RuntimeError("Gemini rate-limited after 3 retries")
 
-    raise RuntimeError("Gemini rate-limited after 3 retries")
+    summary = (data.get("summary") or "").strip()
+    if not summary:
+        raise ValueError("Gemini returned no summary")
+
+    # Subject is optional — Laravel falls back to the last user message
+    subject = (data.get("subject") or "").strip().strip('"') or None
+
+    return {"subject": subject, "summary": summary}
+
+
+# ── AI reply generator (PIC) ──────────────────────────────────────────────────
+SENTIMENTS = {
+    # key: (English label, emoji)
+    "sangat_marah": ("Very Angry",   "😠"),
+    "kecewa":       ("Disappointed", "😟"),
+    "netral":       ("Neutral",      "😐"),
+    "sopan":        ("Polite",       "🙂"),
+    "sangat_sopan": ("Very Polite",  "😊"),
+}
+
+
+def generate_ai_reply(ticket_description: str, category: str, priority: str,
+                      resolution_note: str = "", language: str = "id") -> dict:
+    """
+    One Gemini call → sentiment of the villager's complaint + a reply draft
+    for the PIC, tone-matched to that sentiment. Called by Laravel
+    (PicTicketController::generateReply). Raises on failure.
+    """
+    import json
+
+    if resolution_note.strip():
+        resolution_note_section = (
+            f"Catatan tindakan dari perangkat desa: {resolution_note.strip()}")
+    else:
+        resolution_note_section = (
+            "Belum ada catatan tindakan — jelaskan bahwa pengaduan sedang "
+            "ditindaklanjuti, tanpa mengarang tindakan yang spesifik.")
+
+    if language == "en":
+        en_instruction = ("3. Terjemahkan balasan ke Bahasa Inggris dan isi "
+                          "field reply_en.")
+    else:
+        en_instruction = "3. Isi field reply_en dengan null."
+
+    prompt = f"""Kamu adalah asisten helpdesk Desa Punggul yang membantu perangkat desa membalas pengaduan warga.
+
+Analisis pengaduan berikut dan hasilkan balasan yang sesuai.
+
+Pengaduan warga:
+{ticket_description}
+
+Kategori: {category}
+Prioritas: {priority}
+{resolution_note_section}
+
+Tugas kamu:
+1. Analisis sentimen/emosi warga:
+   pilih salah satu: sangat_marah | kecewa | netral | sopan | sangat_sopan
+
+2. Buat balasan profesional dalam Bahasa Indonesia yang:
+   - Mengakui keluhan warga
+   - Menjelaskan tindakan yang akan/sudah diambil
+   - Disesuaikan dengan emosi warga:
+     sangat_marah/kecewa → sangat empatik, gunakan kata-kata menenangkan
+     netral → profesional dan informatif
+     sopan/sangat_sopan → formal dan menghargai
+   - Panjang: 3-5 kalimat
+   - Gunakan bahasa Indonesia formal tapi hangat
+
+{en_instruction}
+
+Balas HANYA dalam format JSON ini:
+{{
+  "sentiment": "kecewa",
+  "sentiment_label": "Disappointed",
+  "sentiment_emoji": "😟",
+  "reply_id": "<balasan dalam Bahasa Indonesia>",
+  "reply_en": "<balasan dalam Bahasa Inggris atau null>",
+  "tone_note": "Reply adjusted for disappointed tone"
+}}"""
+
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.6,
+            "maxOutputTokens": 800,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    # Short retry budget: Laravel gives up after 30s.
+    for attempt in range(2):
+        r = requests.post(GEMINI_URL, json=payload, timeout=20)
+        if r.status_code == 429:
+            time.sleep(5)
+            continue
+        r.raise_for_status()
+        text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        # Strip ``` fences in case the model adds them anyway
+        if text.startswith("```"):
+            text = text.strip("`").removeprefix("json").strip()
+        data = json.loads(text)
+        break
+    else:
+        raise RuntimeError("Gemini rate-limited after 2 retries")
+
+    if not data.get("reply_id"):
+        raise ValueError("Gemini returned no reply_id")
+
+    # Normalise sentiment so the frontend CSS class is always valid
+    sentiment = data.get("sentiment")
+    if sentiment not in SENTIMENTS:
+        sentiment = "netral"
+    label, emoji = SENTIMENTS[sentiment]
+
+    return {
+        "sentiment":       sentiment,
+        "sentiment_label": label,
+        "sentiment_emoji": emoji,
+        "reply_id":        data["reply_id"].strip(),
+        "reply_en":        (data.get("reply_en") or None) if language == "en" else None,
+        "tone_note":       data.get("tone_note")
+                           or f"Reply adjusted for {label.lower()} tone",
+    }
 
 
 # ── Query entry point ─────────────────────────────────────────────────────────

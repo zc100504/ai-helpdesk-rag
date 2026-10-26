@@ -94,5 +94,65 @@
     "test_f1": 0.7292504458416081,
     "best_val_f1": 0.6589128991075387,
     "model_path": "models\\indobert_run8_lr2e5_ep10.pt"
+  },
+  {
+    "run_name": "ft_run1_lr2e5",
+    "config": {
+      "lr": 2e-05,
+      "epochs": 10,
+      "batch_size": 8,
+      "name": "ft_run1_lr2e5"
+    },
+    "test_f1": 0.783190449317282,
+    "best_val_f1": 0.7806486712946514,
+    "model_path": "models\\indobert_ft_run1_lr2e5.pt"
+  },
+  {
+    "run_name": "ft_run2_lr3e5",
+    "config": {
+      "lr": 3e-05,
+      "epochs": 10,
+      "batch_size": 8,
+      "name": "ft_run2_lr3e5"
+    },
+    "test_f1": 0.7815251570016327,
+    "best_val_f1": 0.7831595353552099,
+    "model_path": "models\\indobert_ft_run2_lr3e5.pt"
+  },
+  {
+    "run_name": "ft_run3_lr5e5",
+    "config": {
+      "lr": 5e-05,
+      "epochs": 10,
+      "batch_size": 8,
+      "name": "ft_run3_lr5e5"
+    },
+    "test_f1": 0.7770684641317441,
+    "best_val_f1": 0.7661600701227853,
+    "model_path": "models\\indobert_ft_run3_lr5e5.pt"
+  },
+  {
+    "run_name": "ft_run4_lr2e5_b16",
+    "config": {
+      "lr": 2e-05,
+      "epochs": 10,
+      "batch_size": 16,
+      "name": "ft_run4_lr2e5_b16"
+    },
+    "test_f1": 0.7770356320133661,
+    "best_val_f1": 0.7925795046809188,
+    "model_path": "models\\indobert_ft_run4_lr2e5_b16.pt"
+  },
+  {
+    "run_name": "ft_run5_lr3e5_b16",
+    "config": {
+      "lr": 3e-05,
+      "epochs": 10,
+      "batch_size": 16,
+      "name": "ft_run5_lr3e5_b16"
+    },
+    "test_f1": 0.7756520451565128,
+    "best_val_f1": 0.7869377995722191,
+    "model_path": "models\\indobert_ft_run5_lr3e5_b16.pt"
   }
 ]

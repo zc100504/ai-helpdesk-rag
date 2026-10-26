@@ -21,167 +21,225 @@ GEMINI_URL = (
 )
 
 # ── Category config ──────────────────────
+# Targets top up ONLY the darurat/tinggi gaps
+# computed against the trimmed CSV (6745 rows).
+# sedang/rendah are set to 0 so scale_priorities()
+# generates nothing for them — target = current
+# total + darurat_gap + tinggi_gap for each
+# original category (see generate_dataset gap
+# analysis for the source counts).
 CATEGORIES = [
-    # Infrastruktur dan Pemukiman Desa
-    # (2 originals merged -> 500 each = 1000)
     {
         "category": "Infrastruktur dan Inovasi Desa",
         "pic": "Kasi Pelayanan",
-        "target": 500,
-        "priorities": {"darurat":40,"tinggi":110,
-                       "sedang":200,"rendah":150}
+        "target": 502,
+        "priorities": {
+            "darurat": 85,
+            "tinggi":  15,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
     {
         "category": "Kawasan Pemukiman Desa Aman dan Nyaman",
         "pic": "Kasi Pelayanan",
-        "target": 500,
-        "priorities": {"darurat":35,"tinggi":105,
-                       "sedang":208,"rendah":152}
+        "target": 498,
+        "priorities": {
+            "darurat": 89,
+            "tinggi":  16,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
-
-    # Air Bersih (single -> 1000)
     {
         "category": "Desa Layak Air Bersih dan Sanitasi",
         "pic": "Kasi Pelayanan",
         "target": 1000,
-        "priorities": {"darurat":75,"tinggi":210,
-                       "sedang":415,"rendah":300}
+        "priorities": {
+            "darurat": 175,
+            "tinggi":  40,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
-
-    # Energi (single -> 1000)
     {
         "category": "Desa Berenergi Bersih dan Terbarukan",
         "pic": "Kasi Pelayanan",
         "target": 1000,
-        "priorities": {"darurat":50,"tinggi":200,
-                       "sedang":425,"rendah":325}
+        "priorities": {
+            "darurat": 199,
+            "tinggi":  49,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
-
-    # Lingkungan Hidup (4 merged) → 250 each = 1000
     {
         "category": "Konsumsi dan Produksi Desa Sadar Lingkungan",
         "pic": "Kasi Pelayanan",
-        "target": 250,
-        "priorities": {"darurat":15,"tinggi":50,
-                       "sedang":110,"rendah":75}
+        "target": 251,
+        "priorities": {
+            "darurat": 48,
+            "tinggi":  10,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
     {
         "category": "Desa Tanggap Pertumbuhan Iklim",
         "pic": "Kasi Pelayanan",
         "target": 250,
-        "priorities": {"darurat":15,"tinggi":50,
-                       "sedang":110,"rendah":75}
+        "priorities": {
+            "darurat": 48,
+            "tinggi":  13,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
     {
         "category": "Desa Peduli Lingkungan Laut",
         "pic": "Kasi Pelayanan",
-        "target": 250,
-        "priorities": {"darurat":10,"tinggi":45,
-                       "sedang":115,"rendah":80}
+        "target": 246,
+        "priorities": {
+            "darurat": 53,
+            "tinggi":  18,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
     {
         "category": "Desa Peduli Lingkungan Darat",
         "pic": "Kasi Pelayanan",
-        "target": 250,
-        "priorities": {"darurat":10,"tinggi":45,
-                       "sedang":115,"rendah":80}
+        "target": 257,
+        "priorities": {
+            "darurat": 53,
+            "tinggi":  18,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
-
-    # Kesehatan (3 merged) → 333/334 each = 1000
     {
         "category": "Desa Sehat dan Sejahtera",
         "pic": "Kasi Kesejahteraan",
-        "target": 333,
-        "priorities": {"darurat":20,"tinggi":66,
-                       "sedang":147,"rendah":100}
+        "target": 339,
+        "priorities": {
+            "darurat": 64,
+            "tinggi":  17,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
     {
         "category": "Desa Tanpa Kemiskinan",
         "pic": "Kasi Kesejahteraan",
-        "target": 333,
-        "priorities": {"darurat":20,"tinggi":66,
-                       "sedang":147,"rendah":100}
+        "target": 326,
+        "priorities": {
+            "darurat": 64,
+            "tinggi":  15,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
     {
         "category": "Desa Tanpa Kelaparan",
         "pic": "Kasi Kesejahteraan",
-        "target": 334,
-        "priorities": {"darurat":20,"tinggi":67,
-                       "sedang":147,"rendah":100}
+        "target": 339,
+        "priorities": {
+            "darurat": 64,
+            "tinggi":  15,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
-
-    # Tata Kelola (2 merged) → 500 each = 1000
     {
         "category": "Desa Damai Berkeadilan",
         "pic": "Kasi Pemerintahan",
-        "target": 500,
-        "priorities": {"darurat":25,"tinggi":100,
-                       "sedang":220,"rendah":155}
+        "target": 506,
+        "priorities": {
+            "darurat": 100,
+            "tinggi":  25,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
     {
         "category": "Desa Tanpa Kesenjangan",
         "pic": "Kasi Pemerintahan",
-        "target": 500,
-        "priorities": {"darurat":20,"tinggi":95,
-                       "sedang":225,"rendah":160}
+        "target": 494,
+        "priorities": {
+            "darurat": 105,
+            "tinggi":  23,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
-
-    # Ekonomi (2 merged) → 500 each = 1000
     {
         "category": "Pertumbuhan Ekonomi Desa Merata",
         "pic": "Sekretaris Desa",
-        "target": 500,
-        "priorities": {"darurat":20,"tinggi":95,
-                       "sedang":225,"rendah":160}
+        "target": 510,
+        "priorities": {
+            "darurat": 105,
+            "tinggi":  30,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
     {
         "category": "Kemitraan untuk Pembangunan Desa",
         "pic": "Sekretaris Desa",
-        "target": 500,
-        "priorities": {"darurat":20,"tinggi":95,
-                       "sedang":225,"rendah":160}
+        "target": 490,
+        "priorities": {
+            "darurat": 105,
+            "tinggi":  29,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
-
-    # Pendidikan (2 merged) → 500 each = 1000
     {
         "category": "Pendidikan Desa Berkualitas",
         "pic": "Sekretaris Desa",
-        "target": 500,
-        "priorities": {"darurat":25,"tinggi":97,
-                       "sedang":220,"rendah":158}
+        "target": 505,
+        "priorities": {
+            "darurat": 100,
+            "tinggi":  28,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
     {
         "category": "Keterlibatan Perempuan Desa",
         "pic": "Sekretaris Desa",
-        "target": 500,
-        "priorities": {"darurat":15,"tinggi":90,
-                       "sedang":230,"rendah":165}
+        "target": 495,
+        "priorities": {
+            "darurat": 110,
+            "tinggi":  35,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
-
-    # Kelembagaan (single -> 1000)
     {
         "category": "Kelembagaan Desa Dinamis dan Budaya Adaptif",
         "pic": "Sekretaris Desa",
         "target": 1000,
-        "priorities": {"darurat":30,"tinggi":170,
-                       "sedang":450,"rendah":350}
+        "priorities": {
+            "darurat": 220,
+            "tinggi":  80,
+            "sedang":  0,
+            "rendah":  0
+        }
     },
 ]
-# Verify totals:
-# Infrastruktur dan Pemukiman: 500+500 = 1000
-# Air Bersih: 1000
-# Energi: 1000
-# Lingkungan Hidup: 250x4 = 1000
-# Kesehatan: 333+333+334 = 1000
-# Tata Kelola: 500+500 = 1000
-# Ekonomi: 500+500 = 1000
-# Pendidikan: 500+500 = 1000
-# Kelembagaan: 1000
-# Total original: 9000 rows
-# After apply_mapping: 9 x 1000 = 9000
 
 VALID_CATEGORIES = {cat['category']
                     for cat in CATEGORIES}
+
+VALID_PRIORITIES = {'darurat', 'tinggi',
+                    'sedang', 'rendah'}
+VALID_PICS = {
+    'Kasi Pelayanan',
+    'Kasi Kesejahteraan',
+    'Kasi Pemerintahan',
+    'Sekretaris Desa'
+}
 
 # Real Desa Punggul context
 LOCATIONS = [
@@ -320,34 +378,83 @@ PERSONAS = [
                    "setiap pagi"
     },
     {
-        "name": "Teks Terjemahan (Tamu Asing)",
-        "age": 30,
-        "job": "wisatawan asing yang keluhannya "
-               "diterjemahkan ke Bahasa Indonesia",
+        "name": "James (wisatawan Australia)",
+        "age": 27,
+        "job": "wisatawan backpacker dari Australia",
         "education": "university",
-        "background": "Representasi keluhan tamu "
-                      "asing yang sudah diterjemahkan "
-                      "oleh sistem AI ke Bahasa "
-                      "Indonesia formal. Kosakata "
-                      "lebih formal dan struktur "
-                      "kalimat lebih kaku dari "
-                      "penutur asli Indonesia.",
+        "background": "Wisatawan solo tinggal di "
+                      "penginapan lokal dekat Desa "
+                      "Punggul selama 5 hari. "
+                      "Keluhan tipikal: air mati "
+                      "di villa, listrik padam, "
+                      "jalan rusak, sampah plastik "
+                      "di area wisata Badung.",
         "language": "id",
-        "style": "bahasa Indonesia formal dan kaku, "
-                 "terkesan diterjemahkan, kalimat "
-                 "panjang dengan struktur pasif, "
-                 "tidak ada singkatan atau dialek, "
-                 "kosakata formal seperti: pasokan air, "
-                 "akomodasi, terputus-putus, "
-                 "memerlukan perhatian segera, "
-                 "infrastruktur jalan, fasilitas umum",
-        "example": "Pasokan air di tempat saya "
-                   "menginap telah mengalami "
-                   "gangguan selama dua hari "
-                   "terakhir. Kondisi ini sangat "
-                   "mengganggu aktivitas sehari-hari "
-                   "dan memerlukan perhatian segera "
-                   "dari pihak pemerintah desa."
+        "style": "bahasa Indonesia formal seperti "
+                 "hasil terjemahan AI, kosakata "
+                 "formal: pasokan air, akomodasi, "
+                 "terputus-putus, fasilitas, "
+                 "infrastruktur. Kalimat lengkap "
+                 "tanpa singkatan, nada langsung "
+                 "dan mengharapkan solusi cepat",
+        "example": "Pasokan air di akomodasi saya "
+                   "telah terputus sejak kemarin "
+                   "pagi. Terdapat enam tamu yang "
+                   "tidak dapat mandi atau memasak. "
+                   "Mohon segera ditangani."
+    },
+    {
+        "name": "Yuki (wisatawan Jepang)",
+        "age": 38,
+        "job": "wisatawan keluarga dari Jepang",
+        "education": "university",
+        "background": "Kunjungan keluarga pertama "
+                      "ke desa Bali di Badung. "
+                      "Khawatir tentang kebersihan, "
+                      "keselamatan jalan di area "
+                      "pura, pengelolaan sampah.",
+        "language": "id",
+        "style": "bahasa Indonesia sangat sopan "
+                 "dan formal seperti terjemahan, "
+                 "kalimat panjang, nada meminta "
+                 "maaf, menyebut keluarga atau "
+                 "anak-anak, sangat menghormati "
+                 "budaya lokal",
+        "example": "Saya mohon maaf telah "
+                   "merepotkan pihak desa. "
+                   "Saya ingin melaporkan dengan "
+                   "hormat bahwa kondisi jalan "
+                   "di dekat area pura mengalami "
+                   "kerusakan yang menyulitkan "
+                   "keluarga kami untuk melintas "
+                   "dengan aman."
+    },
+    {
+        "name": "Elena (wisatawan Eropa)",
+        "age": 33,
+        "job": "pekerja remote digital nomad Eropa",
+        "education": "university",
+        "background": "Profesional Eropa bekerja "
+                      "jarak jauh dari Bali selama "
+                      "3 minggu. Keluhan tipikal: "
+                      "listrik tidak stabil, "
+                      "kualitas air, masalah "
+                      "lingkungan pasca banjir "
+                      "September 2025 di Bali.",
+        "language": "id",
+        "style": "bahasa Indonesia terstruktur "
+                 "dan profesional seperti "
+                 "terjemahan formal, menyebut "
+                 "waktu dan durasi spesifik, "
+                 "mengharapkan respons cepat, "
+                 "nada profesional dan terorganisir",
+        "example": "Kepada pemerintah Desa Punggul, "
+                   "saya telah tinggal di Punggul "
+                   "selama tiga minggu dan ingin "
+                   "melaporkan pemadaman listrik "
+                   "berulang setiap sore pukul "
+                   "14.00-16.00 yang mengganggu "
+                   "pekerjaan saya secara signifikan."
     },
 ]
 
@@ -360,6 +467,53 @@ REAL_SUGGESTIONS = [
     "posisi absen perlu ditinjau",
     "layanan lebih cepat dan responsif",
 ]
+
+URGENCY_INSTRUCTIONS = {
+    "darurat": """
+INSTRUKSI KHUSUS UNTUK PRIORITAS DARURAT:
+Teks keluhan HARUS mengandung minimal satu
+kata/frasa berikut yang menunjukkan urgensi:
+- segera, darurat, mendesak, kritis, bahaya,
+  parah, tidak bisa menunggu, sangat urgent,
+  sudah ada korban, mengancam jiwa, berbahaya,
+  tolong cepat, butuh bantuan segera,
+  kondisi darurat, tidak aman
+Situasi harus menggambarkan ancaman nyata:
+keselamatan jiwa, kesehatan kritis, atau
+infrastruktur yang sangat berbahaya.
+JANGAN tulis keluhan biasa dengan kata darurat
+— situasinya harus benar-benar mendesak.
+""",
+    "tinggi": """
+INSTRUKSI KHUSUS UNTUK PRIORITAS TINGGI:
+Teks keluhan harus menggambarkan masalah serius
+yang mempengaruhi banyak orang atau fungsi penting:
+- sudah berlangsung lama (lebih dari 3 hari)
+- mempengaruhi banyak warga/keluarga
+- mengganggu aktivitas penting
+- perlu penanganan dalam 1-3 hari
+Gunakan frasa: "sudah lama", "mengganggu banyak
+warga", "berdampak besar", "perlu segera".
+""",
+    "sedang": """
+INSTRUKSI KHUSUS UNTUK PRIORITAS SEDANG:
+Keluhan normal yang perlu ditangani dalam seminggu.
+Mempengaruhi individu atau kelompok kecil.
+Tidak mengancam keselamatan.
+Gunakan frasa standar keluhan warga.
+""",
+    "rendah": """
+INSTRUKSI KHUSUS UNTUK PRIORITAS RENDAH:
+Teks HARUS berupa salah satu dari:
+- Pertanyaan informasi: "ingin bertanya",
+  "mohon informasi", "kapan jadwal"
+- Saran/usulan: "saya sarankan", "usulan",
+  "ide untuk desa"
+- Permintaan non-mendesak: "jika ada waktu",
+  "tidak terburu-buru", "sekedar laporan"
+JANGAN tulis keluhan mendesak untuk rendah.
+"""
+}
 
 
 def call_gemini(prompt: str,
@@ -438,6 +592,16 @@ Setiap tiket harus mencerminkan gaya yang berbeda:
 - Panjang bervariasi: 15-60 kata
 """
 
+    # Concatenate urgency vocabulary rules for every
+    # priority present in this batch (a batch mixes
+    # multiple priorities, so there is no single
+    # `priority` to key off — apply all that appear)
+    urgency_instruction = "".join(
+        URGENCY_INSTRUCTIONS.get(p, "")
+        for p, count in priorities.items()
+        if count > 0
+    )
+
     prompt = f"""Kamu adalah generator data
 pelatihan untuk sistem helpdesk Desa Punggul,
 Badung, Bali, Indonesia.
@@ -457,6 +621,7 @@ Referensi gaya penulisan nyata dari warga
 Desa Punggul:
 {chr(10).join('- ' + s for s in REAL_SUGGESTIONS)}
 {persona_instruction}
+{urgency_instruction}
 Aturan penting:
 1. Semua teks dalam Bahasa Indonesia
 2. Variasikan gaya penulisan:
@@ -517,6 +682,18 @@ dalam array dan distribusi prioritas sesuai.
             valid = [
                 item for item in valid
                 if item.get('category') in VALID_CATEGORIES
+            ]
+
+            # Reject rows with invalid priority
+            valid = [
+                item for item in valid
+                if item.get('priority') in VALID_PRIORITIES
+            ]
+
+            # Reject rows with invalid PIC
+            valid = [
+                item for item in valid
+                if item.get('pic') in VALID_PICS
             ]
 
             # Remove unexpected keys

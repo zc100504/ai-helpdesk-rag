@@ -284,6 +284,74 @@ the document above."""
         return None
 
 
+def _embed_and_store(doc_path: Path, text: str, chunks: list[str]) -> int:
+    """
+    Embed + store a document's chunks, then its English summary chunks.
+    Shared by PDF and Markdown ingestion. Returns chunks stored.
+    """
+    total_chunks = len(chunks)
+
+    # ── Embed and store ───────────────────────────────────────────────────────
+    stored = 0
+    for i, chunk in enumerate(chunks):
+        try:
+            embedding = get_embedding(chunk)
+            add_chunk(
+                id=f"{doc_path.stem}_{i}",
+                document=chunk,
+                embedding=embedding,
+                metadata={
+                    "file_name":     doc_path.name,
+                    "chunk_index":   i,
+                    "total_chunks":  total_chunks,
+                    "is_final_chunk": i == total_chunks - 1,
+                    "source_file":   doc_path.name,
+                }
+            )
+            stored += 1
+            time.sleep(1)
+        except Exception as e:
+            print(f"  Skipping chunk {i}: {e}")
+            time.sleep(5)
+
+    # ── English summary (skip if already generated for this document) ────────
+    en_summary_name = f"{doc_path.stem}_english_summary.txt"
+    if chunk_exists(en_summary_name):
+        print(f"  [EN-SUMMARY] Already exists, skipping")
+    else:
+        print(f"  [EN-SUMMARY] Generating English summary for {doc_path.name}...")
+        en_summary = generate_english_summary(text, doc_path.name)
+
+        if en_summary:
+            time.sleep(2)  # Rate limit buffer
+
+            en_max_words = smart_chunk_size(en_summary)
+            en_chunks = chunk_text_plain(en_summary, en_max_words)
+
+            for j, en_chunk in enumerate(en_chunks):
+                en_embedding = get_embedding(en_chunk)
+                add_chunk(
+                    id=f"{doc_path.stem}_en_{j}",
+                    document=en_chunk,
+                    embedding=en_embedding,
+                    metadata={
+                        "file_name":     en_summary_name,
+                        "chunk_index":   j,
+                        "total_chunks":  len(en_chunks),
+                        "is_final_chunk": j == len(en_chunks) - 1,
+                        "source_file":   doc_path.name,
+                        "language":      "en",
+                        "is_summary":    True,
+                    }
+                )
+                time.sleep(1)
+            print(f"  [EN-SUMMARY] Ingested {len(en_chunks)} English chunks")
+        else:
+            print(f"  [EN-SUMMARY] Skipped - generation failed")
+
+    return stored
+
+
 def ingest_single_pdf(pdf_path: Path) -> tuple[int, str]:
     """
     Ingest one PDF.  Returns (chunks_stored, method) where method is one of:
@@ -324,69 +392,32 @@ def ingest_single_pdf(pdf_path: Path) -> tuple[int, str]:
 
     _log_chunk_stats(pdf_path.name, chunks)
 
-    total_chunks = len(chunks)
-
-    # ── Embed and store ───────────────────────────────────────────────────────
-    stored = 0
-    for i, chunk in enumerate(chunks):
-        try:
-            embedding = get_embedding(chunk)
-            add_chunk(
-                id=f"{pdf_path.stem}_{i}",
-                document=chunk,
-                embedding=embedding,
-                metadata={
-                    "file_name":     pdf_path.name,
-                    "chunk_index":   i,
-                    "total_chunks":  total_chunks,
-                    "is_final_chunk": i == total_chunks - 1,
-                    "source_file":   pdf_path.name,
-                }
-            )
-            stored += 1
-            time.sleep(1)
-        except Exception as e:
-            print(f"  Skipping chunk {i}: {e}")
-            time.sleep(5)
-
+    stored = _embed_and_store(pdf_path, text, chunks)
     print(f"  Stored {stored} chunks  [{ocr_method}]")
 
-    # ── English summary (skip if already generated for this document) ────────
-    en_summary_name = f"{pdf_path.stem}_english_summary.txt"
-    if chunk_exists(en_summary_name):
-        print(f"  [EN-SUMMARY] Already exists, skipping")
-    else:
-        print(f"  [EN-SUMMARY] Generating English summary for {pdf_path.name}...")
-        en_summary = generate_english_summary(text, pdf_path.name)
-
-        if en_summary:
-            time.sleep(2)  # Rate limit buffer
-
-            en_max_words = smart_chunk_size(en_summary)
-            en_chunks = chunk_text_plain(en_summary, en_max_words)
-
-            for j, en_chunk in enumerate(en_chunks):
-                en_embedding = get_embedding(en_chunk)
-                add_chunk(
-                    id=f"{pdf_path.stem}_en_{j}",
-                    document=en_chunk,
-                    embedding=en_embedding,
-                    metadata={
-                        "file_name":     en_summary_name,
-                        "chunk_index":   j,
-                        "total_chunks":  len(en_chunks),
-                        "is_final_chunk": j == len(en_chunks) - 1,
-                        "source_file":   pdf_path.name,
-                        "language":      "en",
-                        "is_summary":    True,
-                    }
-                )
-                time.sleep(1)
-            print(f"  [EN-SUMMARY] Ingested {len(en_chunks)} English chunks")
-        else:
-            print(f"  [EN-SUMMARY] Skipped - generation failed")
-
     return stored, ocr_method
+
+
+def ingest_single_markdown(md_path: Path) -> tuple[int, str]:
+    """
+    Ingest one Markdown document (e.g. a ticket resolution summary).
+    Returns (chunks_stored, method) — method is "already_indexed",
+    "markdown" or "skipped".
+    """
+    if chunk_exists(md_path.name):
+        print(f"  Already indexed — skipping")
+        return 0, "already_indexed"
+
+    text = md_path.read_text(encoding="utf-8").strip()
+    if not text:
+        return 0, "skipped"
+
+    chunks = chunk_text_plain(text, smart_chunk_size(text))
+    _log_chunk_stats(md_path.name, chunks)
+
+    stored = _embed_and_store(md_path, text, chunks)
+    print(f"  Stored {stored} chunks  [markdown]")
+    return stored, "markdown"
 
 
 # ── Batch ingestion ───────────────────────────────────────────────────────────
@@ -407,6 +438,9 @@ def ingest_documents():
     pdf_files = [f for f in all_files
                  if f.suffix.lower() == '.pdf']
     print(f"Found {len(pdf_files)} PDF files")
+    md_files = [f for f in all_files
+                if f.suffix.lower() == '.md']
+    print(f"Found {len(md_files)} Markdown files")
 
     setup_pgvector_table()
     print(f"Existing chunks in DB: {count_chunks()}\n")
@@ -416,6 +450,7 @@ def ingest_documents():
         "ocr_new":    0,
         "ocr_cache":  0,
         "skipped":    0,
+        "markdown":   0,
     }
     total_chunks = 0
 
@@ -427,10 +462,18 @@ def ingest_documents():
             counts[method] += 1
         # "already_indexed" files are not counted in any category
 
+    for md_path in md_files:
+        print(f"Processing: {md_path.name}")
+        chunks_stored, method = ingest_single_markdown(md_path)
+        total_chunks += chunks_stored
+        if method in counts:
+            counts[method] += 1
+
     print(f"\n{'=' * 50}")
     print(f"  {counts['pdfplumber']:>3} file(s) processed via normal pdfplumber")
     print(f"  {counts['ocr_new']:>3} file(s) processed via Tesseract OCR (new)")
     print(f"  {counts['ocr_cache']:>3} file(s) loaded from OCR cache")
+    print(f"  {counts['markdown']:>3} Markdown file(s) processed")
     print(f"  {counts['skipped']:>3} file(s) skipped")
     print(f"  Total chunks stored this run: {total_chunks}")
     print(f"  Total chunks in DB:           {count_chunks()}")
@@ -444,6 +487,7 @@ def ingest_documents():
         "ocr_new":       counts["ocr_new"],
         "ocr_cache":     counts["ocr_cache"],
         "skipped":       counts["skipped"],
+        "markdown":      counts["markdown"],
     }
 
 

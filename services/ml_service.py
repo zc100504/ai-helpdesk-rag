@@ -1,224 +1,307 @@
 """
-ML triage service using multilingual sentence
-embeddings + LinearSVC classifiers.
-Handles both Indonesian (villager) and
-English (tourist) ticket text.
+ML triage inference service for Desa Punggul ticket triage.
+
+Architecture:
+  Category: fine-tuned IndoBERT   (models/champion_finetune.json)
+  Priority: fine-tuned IndoBERT   (models/champion_priority_finetune.json)
+  PIC:      frozen IndoBERT + calibrated LinearSVC
+                                  (services/train_model.py, F1=0.8024)
+
+Training lives entirely in those scripts (and services/retrain_service.py)
+— this module only loads the saved checkpoints to answer prediction
+requests. All models are loaded lazily on first request and reused as
+singletons.
+
+The category and priority checkpoints are resolved from the champion
+JSON files, so a retrain that promotes a new champion only has to
+rewrite the JSON and call reset_models() — no model file is ever
+overwritten in place.
+
+predict() keeps the existing return keys, so Laravel is unaffected
+(confidence_pic is new and simply ignored by Laravel for now).
 """
 
 import os
+import json
+import threading
 import joblib
 import numpy as np
-import pandas as pd
+import torch
 from pathlib import Path
-from sentence_transformers import SentenceTransformer
-from sklearn.svm import LinearSVC
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import LabelEncoder
-from sklearn.model_selection import (
-    train_test_split, cross_val_score
-)
-from sklearn.metrics import (
-    classification_report, accuracy_score
+from transformers import (
+    AutoTokenizer,
+    AutoModelForSequenceClassification,
+    AutoModel,
 )
 
 # Safety net in case this module is ever imported without going through
-# main.py first (e.g. running train_model() directly) — main.py already
-# sets this before importing this module in the normal app startup path.
+# main.py first — main.py already sets this before importing this module
+# in the normal app startup path.
 os.environ.setdefault('HF_HUB_OFFLINE', '1')
+os.environ.setdefault('TRANSFORMERS_OFFLINE', '1')
 
-MODEL_NAME = "paraphrase-multilingual-mpnet-base-v2"
-MODEL_PATH = Path("models/triage_model.joblib")
-ENCODER_PATH = Path("models/label_encoders.joblib")
-DATA_PATH = Path("data/training_data.csv")
+# ── Model paths ────────────────────────────────
+INDOBERT_MODEL = "indobenchmark/indobert-base-p1"
 
-# Singleton — loaded once, reused per request
-_embedder = None
-_model = None
-_encoders = None
+CATEGORY_CHAMPION_JSON = Path("models/champion_finetune.json")
+PRIORITY_CHAMPION_JSON = Path("models/champion_priority_finetune.json")
+PIC_MODEL_PATH         = Path("models/triage_model.joblib")
+PIC_F1                 = 0.8024  # triage_model.joblib metrics['pic']['test_f1']
+
+# Must match max_length used by TicketDataset in the training scripts
+MAX_LENGTH = 128
+
+# ── Singletons — loaded once, reused per request ──
+_tokenizer      = None
+_category_model = None
+_category_le    = None
+_priority_model = None
+_priority_le    = None
+_pic_bundle     = None
+_frozen_bert    = None
+
+# FastAPI runs sync endpoints in a threadpool, so guard lazy loading
+# (and reset_models) against concurrent requests loading twice.
+_load_lock = threading.Lock()
+
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 
-def get_embedder() -> SentenceTransformer:
-    global _embedder
-    if _embedder is None:
-        print(f"Loading embedding model: {MODEL_NAME}")
-        _embedder = SentenceTransformer(MODEL_NAME)
-    return _embedder
+def read_champion(json_path: Path) -> dict:
+    """
+    Read a champion JSON written by the fine-tuning / retrain scripts.
+    model_path may have been written on Windows with backslashes, so
+    normalise it to work on Linux (AWS) too.
+    """
+    with open(json_path) as f:
+        champion = json.load(f)
+    champion['model_path'] = Path(
+        champion['model_path'].replace('\\', '/'))
+    return champion
+
+
+def get_tokenizer():
+    global _tokenizer
+    if _tokenizer is None:
+        _tokenizer = AutoTokenizer.from_pretrained(INDOBERT_MODEL)
+    return _tokenizer
+
+
+def _load_finetuned(path: Path, name: str):
+    """
+    Load a fine-tuned IndoBERT checkpoint saved by
+    finetune_indobert.py / finetune_priority.py. Those scripts save a
+    dict with model_state_dict, label_encoder and num_labels (plus
+    config / test_f1 metadata). weights_only=False is required because
+    the bundle pickles a sklearn LabelEncoder.
+    """
+    if not path.exists():
+        raise FileNotFoundError(
+            f"{name} model not found at {path}. "
+            "Run the matching fine-tuning script first."
+        )
+
+    bundle = torch.load(path, map_location=device, weights_only=False)
+    num_labels = bundle['num_labels']
+
+    model = AutoModelForSequenceClassification.from_pretrained(
+        INDOBERT_MODEL,
+        num_labels=num_labels,
+        ignore_mismatched_sizes=True,
+    )
+    model.load_state_dict(bundle['model_state_dict'])
+    model.to(device)
+    model.eval()
+
+    print(f"[ML] {name} model loaded from {path.name} "
+          f"({num_labels} classes, device={device})")
+    return model, bundle['label_encoder']
+
+
+def load_category_model():
+    """Load the current champion category classifier."""
+    global _category_model, _category_le
+    with _load_lock:
+        if _category_model is None:
+            path = read_champion(CATEGORY_CHAMPION_JSON)['model_path']
+            _category_model, _category_le = _load_finetuned(
+                path, "Category")
+        return _category_model, _category_le
+
+
+def load_priority_model():
+    """Load the current champion priority classifier."""
+    global _priority_model, _priority_le
+    with _load_lock:
+        if _priority_model is None:
+            path = read_champion(PRIORITY_CHAMPION_JSON)['model_path']
+            _priority_model, _priority_le = _load_finetuned(
+                path, "Priority")
+        return _priority_model, _priority_le
+
+
+def reset_models():
+    """
+    Drop the fine-tuned singletons so the next request reloads them
+    from the champion JSONs, and free their GPU memory. Requests
+    already mid-predict keep their own reference and finish normally.
+    """
+    global _category_model, _category_le
+    global _priority_model, _priority_le
+    with _load_lock:
+        _category_model = _category_le = None
+        _priority_model = _priority_le = None
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    print("[ML] Fine-tuned models reset — will reload on next request")
+
+
+def load_pic_model():
+    """Load frozen IndoBERT + LinearSVC bundle (only pic_clf is used)."""
+    global _pic_bundle
+    if _pic_bundle is None:
+        if not PIC_MODEL_PATH.exists():
+            raise FileNotFoundError(
+                f"PIC model not found at {PIC_MODEL_PATH}. "
+                "Run services/train_model.py first."
+            )
+        _pic_bundle = joblib.load(PIC_MODEL_PATH)
+        print(f"[ML] PIC model loaded from {PIC_MODEL_PATH.name} "
+              "(frozen baseline)")
+    return _pic_bundle
+
+
+def get_frozen_bert():
+    """Load frozen IndoBERT encoder for PIC embeddings."""
+    global _frozen_bert
+    if _frozen_bert is None:
+        _frozen_bert = AutoModel.from_pretrained(INDOBERT_MODEL)
+        _frozen_bert.to(device)
+        _frozen_bert.eval()
+        print("[ML] Frozen IndoBERT loaded for PIC")
+    return _frozen_bert
 
 
 def get_text_embedding(text: str) -> np.ndarray:
-    """Generate embedding for a single text."""
-    embedder = get_embedder()
-    return embedder.encode([text])[0]
-
-
-def get_batch_embeddings(texts: list) -> np.ndarray:
-    """Generate embeddings for multiple texts."""
-    embedder = get_embedder()
-    return embedder.encode(texts,
-                           show_progress_bar=True,
-                           batch_size=32)
-
-
-def train_model():
     """
-    Train three LinearSVC classifiers:
-    - Category classifier (18 classes)
-    - Priority classifier (4 classes)
-    - PIC classifier (4 classes)
-
-    Saves trained models to models/ directory.
+    Mean-pooled IndoBERT embedding for a single text, shape (1, 768).
+    Must match the pooling strategy used in
+    services/train_model.py::get_indobert_embedding exactly, since the
+    PIC classifier was fit on embeddings produced that way.
     """
-    print("Loading training data...")
-    df = pd.read_csv(DATA_PATH)
-    print(f"Dataset: {len(df)} rows")
+    tokenizer = get_tokenizer()
+    bert      = get_frozen_bert()
 
-    # Generate embeddings for all training texts
-    print("Generating embeddings...")
-    print("(This takes 2-5 minutes on first run)")
-    X = get_batch_embeddings(df['text'].tolist())
-    print(f"Embeddings shape: {X.shape}")
-
-    # Encode labels
-    encoders = {}
-    y_category = df['category'].values
-    y_priority = df['priority'].values
-    y_pic = df['pic'].values
-
-    # Train/test split — 80/20
-    (X_train, X_test,
-     yc_train, yc_test,
-     yp_train, yp_test,
-     ypic_train, ypic_test) = train_test_split(
-        X, y_category, y_priority, y_pic,
-        test_size=0.2,
-        random_state=42,
-        stratify=y_category
+    encoded = tokenizer(
+        [text],
+        padding=True,
+        truncation=True,
+        max_length=MAX_LENGTH,
+        return_tensors='pt',
     )
+    encoded = {k: v.to(device) for k, v in encoded.items()}
 
-    results = {}
+    with torch.no_grad():
+        output = bert(**encoded)
 
-    # Train category classifier
-    print("\nTraining category classifier...")
-    cat_clf = LinearSVC(
-        max_iter=2000,
-        C=1.0,
-        random_state=42
+    token_embeddings = output.last_hidden_state
+    mask_expanded = encoded['attention_mask'] \
+        .unsqueeze(-1) \
+        .expand(token_embeddings.size()) \
+        .float()
+    sum_embeddings = torch.sum(token_embeddings * mask_expanded, 1)
+    sum_mask = torch.clamp(mask_expanded.sum(1), min=1e-9)
+    return (sum_embeddings / sum_mask).cpu().numpy()
+
+
+def predict_with_finetuned(
+    text: str,
+    model,
+    label_encoder,
+) -> tuple[str, float]:
+    """
+    Run inference with a fine-tuned IndoBERT model.
+    Returns (predicted_label, softmax confidence).
+    """
+    tokenizer = get_tokenizer()
+
+    encoded = tokenizer(
+        [text],
+        padding=True,
+        truncation=True,
+        max_length=MAX_LENGTH,
+        return_tensors='pt',
     )
-    cat_clf.fit(X_train, yc_train)
-    cat_pred = cat_clf.predict(X_test)
-    cat_acc = accuracy_score(yc_test, cat_pred)
-    results['category'] = cat_acc
-    print(f"Category accuracy: {cat_acc:.4f}")
-    print(classification_report(
-        yc_test, cat_pred, zero_division=0
-    ))
+    encoded = {k: v.to(device) for k, v in encoded.items()}
 
-    # Train priority classifier
-    print("\nTraining priority classifier...")
-    pri_clf = LinearSVC(
-        max_iter=2000,
-        C=1.0,
-        random_state=42
-    )
-    pri_clf.fit(X_train, yp_train)
-    pri_pred = pri_clf.predict(X_test)
-    pri_acc = accuracy_score(yp_test, pri_pred)
-    results['priority'] = pri_acc
-    print(f"Priority accuracy: {pri_acc:.4f}")
-    print(classification_report(
-        yp_test, pri_pred, zero_division=0
-    ))
+    with torch.no_grad():
+        logits = model(**encoded).logits
 
-    # Train PIC classifier
-    print("\nTraining PIC classifier...")
-    pic_clf = LinearSVC(
-        max_iter=2000,
-        C=1.0,
-        random_state=42
-    )
-    pic_clf.fit(X_train, ypic_train)
-    pic_pred = pic_clf.predict(X_test)
-    pic_acc = accuracy_score(ypic_test, pic_pred)
-    results['pic'] = pic_acc
-    print(f"PIC accuracy: {pic_acc:.4f}")
-    print(classification_report(
-        ypic_test, pic_pred, zero_division=0
-    ))
+    probs      = torch.softmax(logits, dim=-1)
+    pred_idx   = probs.argmax(dim=-1).item()
+    confidence = probs[0, pred_idx].item()
+    label      = label_encoder.inverse_transform([pred_idx])[0]
 
-    # Save models
-    Path("models").mkdir(exist_ok=True)
-    model_bundle = {
-        'category_clf': cat_clf,
-        'priority_clf': pri_clf,
-        'pic_clf':      pic_clf,
-        'model_name':   MODEL_NAME,
-        'training_rows': len(df),
-    }
-    joblib.dump(model_bundle, MODEL_PATH)
-    print(f"\nModel saved to {MODEL_PATH}")
-    print(f"\nFinal results:")
-    for task, acc in results.items():
-        status = "PASS" if acc >= 0.70 else "WARN"
-        print(f"  {task:<12} {acc:.4f}  {status}")
-
-    return results
-
-
-def load_model():
-    """Load trained model bundle from disk."""
-    global _model
-    if _model is None:
-        if not MODEL_PATH.exists():
-            raise FileNotFoundError(
-                f"Model not found at {MODEL_PATH}. "
-                "Run train_model() first."
-            )
-        _model = joblib.load(MODEL_PATH)
-        print(f"Model loaded from {MODEL_PATH}")
-    return _model
+    return str(label), float(confidence)
 
 
 def predict(text: str) -> dict:
     """
-    Predict category, priority, and PIC
-    for a ticket text.
+    Predict category, priority, and PIC for a ticket text.
 
-    Returns dict with predictions and
-    confidence scores (decision function
-    distance from boundary — higher =
-    more confident).
+    Category and priority confidences are softmax probabilities from
+    the fine-tuned models; PIC confidence is the max calibrated
+    probability from the CalibratedClassifierCV-wrapped LinearSVC.
     """
-    model = load_model()
-    embedding = get_text_embedding(text)
-    X = embedding.reshape(1, -1)
+    # ── Category (fine-tuned) ──────────────────
+    cat_model, cat_le = load_category_model()
+    category, cat_conf = predict_with_finetuned(text, cat_model, cat_le)
 
-    # Predictions
-    category = model['category_clf'].predict(X)[0]
-    priority = model['priority_clf'].predict(X)[0]
-    pic      = model['pic_clf'].predict(X)[0]
+    # ── Priority (fine-tuned) ──────────────────
+    pri_model, pri_le = load_priority_model()
+    priority, pri_conf = predict_with_finetuned(text, pri_model, pri_le)
 
-    # Confidence scores via decision function
-    # Normalise to 0-1 range using sigmoid
-    def sigmoid(x):
-        return float(1 / (1 + np.exp(-abs(x))))
-
-    cat_conf = sigmoid(
-        model['category_clf']
-            .decision_function(X).max()
-    )
-    pri_conf = sigmoid(
-        model['priority_clf']
-            .decision_function(X).max()
-    )
+    # ── PIC (frozen baseline) ──────────────────
+    pic_clf  = load_pic_model()['pic_clf']
+    X        = get_text_embedding(text)
+    pic      = pic_clf.predict(X)[0]
+    pic_conf = float(pic_clf.predict_proba(X).max())
 
     return {
-        "predicted_category":   category,
-        "predicted_priority":   priority,
-        "predicted_pic":        pic,
-        "confidence_category":  round(cat_conf, 4),
-        "confidence_priority":  round(pri_conf, 4),
+        "predicted_category":  category,
+        "predicted_priority":  priority,
+        "predicted_pic":       str(pic),
+        "confidence_category": round(cat_conf, 4),
+        "confidence_priority": round(pri_conf, 4),
+        "confidence_pic":      round(pic_conf, 4),
+    }
+
+
+def get_model_info() -> dict:
+    """
+    Current model versions for the health check / admin dashboard,
+    read from the champion JSONs (no models are loaded). The *_path
+    entries are Path objects for callers that need to check existence.
+    """
+    category = read_champion(CATEGORY_CHAMPION_JSON)
+    priority = read_champion(PRIORITY_CHAMPION_JSON)
+    return {
+        "category_model": category['model_path'].name,
+        "priority_model": priority['model_path'].name,
+        "pic_model":      PIC_MODEL_PATH.name,
+        "category_path":  category['model_path'],
+        "priority_path":  priority['model_path'],
+        "pic_path":       PIC_MODEL_PATH,
+        "category_f1":    round(category['test_f1'], 4),
+        "priority_f1":    round(priority['test_f1'], 4),
+        "pic_f1":         PIC_F1,
+        "device":         str(device),
     }
 
 
 if __name__ == "__main__":
-    train_model()
+    print("Training lives in the training scripts — run one of these instead:")
+    print("  python services/finetune_indobert.py   (category)")
+    print("  python services/finetune_priority.py   (priority)")
+    print("  python services/train_model.py         (PIC baseline)")
+    print("  POST /retrain                          (retrain on real tickets)")

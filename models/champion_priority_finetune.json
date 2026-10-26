@@ -1,0 +1,12 @@
+{
+  "run_name": "pri_run1_lr2e5_b8",
+  "config": {
+    "lr": 2e-05,
+    "epochs": 10,
+    "batch_size": 8,
+    "name": "pri_run1_lr2e5_b8"
+  },
+  "test_f1": 0.6818972507491745,
+  "best_val_f1": 0.6948751186539341,
+  "model_path": "models\\priority_indobert_pri_run1_lr2e5_b8.pt"
+}

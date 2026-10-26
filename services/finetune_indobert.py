@@ -62,37 +62,28 @@ TEST_SIZE      = 0.2
 VAL_SIZE       = 0.1  # 10% of train for validation
 
 # ── Hyperparameter configurations ──────
-# 5 runs as agreed with supervisor
+# New round: runs 1-8 (frozen-split, no dropout/early stopping) are
+# already completed and recorded in models/finetune_all_results.json.
+# This round adds dropout + early stopping (see PATIENCE/MAX_EPOCHS in
+# train_one_config) and the larger 5000-row dataset, so "epochs" here
+# is a ceiling — early stopping will typically halt runs well before
+# it, which is why every config below can afford epochs=10.
 HYPERPARAMETER_CONFIGS = [
-    {"lr": 2e-5, "epochs": 3,
-     "batch_size": 8,  "name": "run1_lr2e5_ep3"},
-    {"lr": 3e-5, "epochs": 3,
-     "batch_size": 8,  "name": "run2_lr3e5_ep3"},
-    {"lr": 5e-5, "epochs": 3,
-     "batch_size": 8,  "name": "run3_lr5e5_ep3"},
-    {"lr": 3e-5, "epochs": 5,
-     "batch_size": 8,  "name": "run4_lr3e5_ep5"},
-    {"lr": 2e-5, "epochs": 5,
-     "batch_size": 8,  "name": "run5_lr2e5_ep5"},
-    # Added after reviewing runs 1-5: run4/run5 (5 epochs) still had
-    # rising val F1 at the last epoch, so pushing epochs further and
-    # trying a lower lr was worth a second batch of runs.
-    {"lr": 2e-5, "epochs": 8,
-     "batch_size": 8,  "name": "run6_lr2e5_ep8"},
-    {"lr": 1e-5, "epochs": 8,
-     "batch_size": 8,  "name": "run7_lr1e5_ep8"},
     {"lr": 2e-5, "epochs": 10,
-     "batch_size": 8,  "name": "run8_lr2e5_ep10"},
+     "batch_size": 8, "name": "ft_run1_lr2e5"},
+    {"lr": 3e-5, "epochs": 10,
+     "batch_size": 8, "name": "ft_run2_lr3e5"},
+    {"lr": 5e-5, "epochs": 10,
+     "batch_size": 8, "name": "ft_run3_lr5e5"},
+    {"lr": 2e-5, "epochs": 10,
+     "batch_size": 16, "name": "ft_run4_lr2e5_b16"},
+    {"lr": 3e-5, "epochs": 10,
+     "batch_size": 16, "name": "ft_run5_lr3e5_b16"},
 ]
 
-# Runs 1-5 already completed and recorded in
-# models/finetune_all_results.json — only execute the new ones here.
-NEW_CONFIGS = [
-    c for c in HYPERPARAMETER_CONFIGS
-    if c['name'] in {
-        'run6_lr2e5_ep8', 'run7_lr1e5_ep8', 'run8_lr2e5_ep10'
-    }
-]
+# All 5 configs above are new this round — merged with the persisted
+# run1-8 history (by run_name) for champion selection across everything.
+NEW_CONFIGS = HYPERPARAMETER_CONFIGS
 
 ALL_RESULTS_PATH = MODEL_DIR / "finetune_all_results.json"
 
@@ -167,6 +158,9 @@ def train_one_config(
     label_encoder
 ):
     """Train one hyperparameter configuration."""
+    PATIENCE = 2  # stop if no improvement for 2 epochs
+    MAX_EPOCHS = 10  # hard ceiling
+
     run_name = config['name']
     lr         = config['lr']
     epochs     = config['epochs']
@@ -210,7 +204,9 @@ def train_one_config(
         .from_pretrained(
             INDOBERT_MODEL,
             num_labels=num_labels,
-            ignore_mismatched_sizes=True
+            ignore_mismatched_sizes=True,
+            hidden_dropout_prob=0.3,
+            attention_probs_dropout_prob=0.2,
         )
     model.to(device)
 
@@ -253,6 +249,7 @@ def train_one_config(
     val_f1s      = []
     best_val_f1  = 0
     best_model_state = None
+    epochs_no_improve = 0
 
     with mlflow.start_run(run_name=run_name):
         mlflow.log_params({
@@ -264,7 +261,7 @@ def train_one_config(
         })
 
         # ── Training loop ──────────────
-        for epoch in range(epochs):
+        for epoch in range(config.get('epochs', MAX_EPOCHS)):
             # Train
             model.train()
             epoch_loss = 0
@@ -343,8 +340,21 @@ def train_one_config(
                     for k, v in
                     model.state_dict().items()
                 }
+                epochs_no_improve = 0
                 print(f"  New best val F1: "
                       f"{best_val_f1:.4f}")
+            else:
+                epochs_no_improve += 1
+                print(f"  No improvement "
+                      f"({epochs_no_improve}/{PATIENCE})")
+                if epochs_no_improve >= PATIENCE:
+                    print(f"  Early stopping at epoch {epoch+1}")
+                    break
+
+        actual_epochs = epoch + 1
+        mlflow.log_metric("actual_epochs", actual_epochs)
+        wandb.log({"actual_epochs": actual_epochs})
+        print(f"  Stopped at epoch {actual_epochs}")
 
         # ── Test evaluation ────────────
         # Load best model state
@@ -381,6 +391,7 @@ def train_one_config(
         print(f"  Test Acc: {test_acc:.4f}")
         print(classification_report(
             all_labels, all_preds,
+            labels=list(range(num_labels)),
             target_names=label_encoder.classes_,
             zero_division=0))
 

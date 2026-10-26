@@ -10,8 +10,9 @@ import time
 from pathlib import Path
 from dotenv import load_dotenv
 from googleapiclient.discovery import build
-from googleapiclient.http import MediaIoBaseDownload
+from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 from google.oauth2 import service_account
+from google.oauth2.credentials import Credentials as UserCredentials
 
 load_dotenv()
 
@@ -30,9 +31,26 @@ SUPPORTED_MIME_TYPES = {
     'application/vnd.openxmlformats-officedocument'
     '.wordprocessingml.document': '.docx',
     'application/msword': '.doc',
+    # Resolution summaries (services/resolution_service.py). Not .txt —
+    # the OCR cache writes {file_id}.txt files into the same cache dir.
+    'text/markdown': '.md',
 }
 
+# ── Write access (resolution uploads) ─────────────────────────────────────────
+# The service account above is read-only, and service accounts have no
+# storage quota, so they cannot create files in a personal "My Drive"
+# folder at all. Uploads therefore run as the folder owner's Google
+# account via an OAuth token created once by scripts/authorize_drive.py.
+WRITE_SCOPES = ['https://www.googleapis.com/auth/drive']
+# Lives beside scripts/authorize_drive.py (which creates it); anchored to the
+# repo root so it resolves regardless of the working directory.
+OAUTH_TOKEN_FILE = os.getenv(
+    'GOOGLE_DRIVE_OAUTH_TOKEN',
+    str(Path(__file__).resolve().parent.parent / 'scripts' / 'drive-token.json'))
+FOLDER_MIME = 'application/vnd.google-apps.folder'
+
 _service = None
+_write_service = None
 
 
 def get_drive_service():
@@ -199,9 +217,97 @@ def get_local_document_paths() -> list[Path]:
         return []
 
     paths = []
-    for ext in ['.pdf', '.docx', '.doc']:
+    for ext in ['.pdf', '.docx', '.doc', '.md']:
         paths.extend(DOWNLOAD_CACHE_DIR.glob(f'*{ext}'))
     return sorted(paths)
+
+
+
+def drive_write_enabled() -> bool:
+    """True once scripts/authorize_drive.py has created the OAuth token."""
+    return Path(OAUTH_TOKEN_FILE).exists()
+
+
+def get_drive_write_service():
+    """Drive service authenticated as the folder owner (singleton)."""
+    global _write_service
+    if _write_service is None:
+        credentials = UserCredentials.from_authorized_user_file(
+            OAUTH_TOKEN_FILE, WRITE_SCOPES)
+        _write_service = build('drive', 'v3',
+                               credentials=credentials,
+                               cache_discovery=False)
+    return _write_service
+
+
+def _escape_q(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("'", "\\'")
+
+
+def find_or_create_folder(name: str, parent_id: str) -> str:
+    """Return the id of folder `name` under `parent_id`, creating it if needed."""
+    service = get_drive_write_service()
+    found = service.files().list(
+        q=(f"'{parent_id}' in parents and name = '{_escape_q(name)}' "
+           f"and mimeType = '{FOLDER_MIME}' and trashed = false"),
+        fields='files(id)',
+        pageSize=1,
+    ).execute().get('files', [])
+    if found:
+        return found[0]['id']
+
+    folder = service.files().create(
+        body={'name': name, 'mimeType': FOLDER_MIME,
+              'parents': [parent_id]},
+        fields='id',
+    ).execute()
+    print(f"  [DRIVE] Created folder {name}")
+    return folder['id']
+
+
+def upload_markdown(content: str, file_name: str, folder_id: str,
+                    existing_file_id: str | None = None) -> dict:
+    """
+    Upload `content` as a .md file into `folder_id`. If `existing_file_id`
+    is given (ticket re-resolved) that file is overwritten in place, so the
+    Drive link and the knowledge-base file name stay the same.
+    Returns {file_id, file_name, web_link}.
+    """
+    service = get_drive_write_service()
+    media = MediaIoBaseUpload(io.BytesIO(content.encode('utf-8')),
+                              mimetype='text/markdown', resumable=False)
+    fields = 'id, name, webViewLink'
+
+    result = None
+    if existing_file_id:
+        try:
+            result = service.files().update(
+                fileId=existing_file_id,
+                body={'name': file_name},
+                media_body=media,
+                fields=fields,
+            ).execute()
+        except Exception as e:
+            # Deleted/trashed on Drive → fall through and create a new one
+            print(f"  [DRIVE] Update of {existing_file_id} failed ({e}) "
+                  f"— creating a new file")
+            media = MediaIoBaseUpload(
+                io.BytesIO(content.encode('utf-8')),
+                mimetype='text/markdown', resumable=False)
+
+    if result is None:
+        result = service.files().create(
+            body={'name': file_name, 'parents': [folder_id],
+                  'mimeType': 'text/markdown'},
+            media_body=media,
+            fields=fields,
+        ).execute()
+
+    return {
+        'file_id':   result['id'],
+        'file_name': result['name'],
+        'web_link':  result.get('webViewLink'),
+    }
 
 
 if __name__ == "__main__":
