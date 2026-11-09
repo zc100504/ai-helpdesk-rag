@@ -1,0 +1,176 @@
+===============================================================================
+ BANTU DESA — PYTHON RAG / ML SERVICE (ai-helpdesk-rag) — TEST RESULTS
+ FastAPI service: pytest
+===============================================================================
+
+Latest run      : 2026-11-09 (run 3, after fixing observation P1)
+Result          : PASSED — 151 tests, 0 failed, 0 errors, 0 skipped
+Duration        : 0.65 s inside pytest (about 50 s including importing the
+                  ML libraries on startup)
+
+Run history
+-----------
+ Run  Date        Tests  Failed  Notes
+ ---  ----------  -----  ------  ---------------------------------------------
+ 1    2026-11-09     48       0  Existing suite: /predict + /retrain only
+ 2    2026-11-09    141       0  + 93 new tests (3 files) for Sari's chat
+                                 logic, summary, AI reply, resolution flow and
+                                 every remaining endpoint. All passed on the
+                                 first run
+ 3    2026-11-09    151       0  P1 fixed (language detection) + 10 tests:
+                                 new detection cases and regression tests
+                                 for the answer language and BM25 weight
+ 4    2026-11-09    158       0  Docker prep: model warm-up at start-up
+                                 (+3 tests) and thread-safe loading of the
+                                 PIC model / frozen IndoBERT / tokenizer
+                                 (+4 tests; 3 failed before the fix)
+
+Environment
+-----------
+Python          : 3.13.5 (project venv, Windows)
+Tools           : pytest 9.2.0, FastAPI TestClient (httpx)
+Isolation       : tests/conftest.py replaces rag_service, ingest_service and
+                  drive_service with mocks before main.py is imported; database
+                  calls raise an error if reached; background threads are
+                  recorded, never run; no model is loaded.
+                  test_rag_service.py loads the REAL rag_service.py under a
+                  separate name with Gemini (requests.post) and the pgvector
+                  functions replaced — an unexpected Gemini call fails the
+                  test. test_resolution_service.py writes only to pytest's
+                  temporary folder. Nothing reaches the network or Supabase.
+
+How to re-run
+-------------
+  venv\Scripts\activate
+  python -m pytest -v --junitxml=docs/testing/junit.xml
+
+Raw outputs
+-----------
+  Run 1: docs/testing/pytest-run-2026-11-09.txt     + junit-2026-11-09.xml
+  Run 2: docs/testing/pytest-run-2026-11-09-r2.txt  + junit-2026-11-09-r2.xml
+  Run 3: docs/testing/pytest-run-2026-11-09-r3.txt  + junit-2026-11-09-r3.xml
+
+
+-------------------------------------------------------------------------------
+ 1. SUMMARY (latest run)
+-------------------------------------------------------------------------------
+ Test file                        Covers                               Tests  Result
+ -------------------------------  -----------------------------------  -----  ------
+ tests/test_predict.py            POST /predict (ML triage)               16  PASS
+ tests/test_retrain.py            /retrain, job polling, status,          32  PASS
+                                  retrain pipeline
+ tests/test_endpoints.py   (new)  /, /query, /summarise, /ai-reply,       31  PASS
+                                  /resolve-sync, /ingest, /sync-drive
+                                  (+ job, status), /predict/health
+ tests/test_rag_service.py (new)  Sari logic: coreference, language,      53  PASS
+                                  hybrid retrieval (vector + BM25 + RRF),
+                                  confidence routing, answer, summary,
+                                  PIC reply draft
+ tests/test_resolution_service.py Resolution document, Drive upload,      19  PASS
+                           (new)  knowledge-base ingest, failure handling
+ -------------------------------  -----------------------------------  -----  ------
+ TOTAL                                                                   151  PASS
+
+ Endpoints covered: 14 of 14.
+
+
+-------------------------------------------------------------------------------
+ 2. WHAT THE TESTS CHECK
+-------------------------------------------------------------------------------
+ /predict (existing)
+   - Success body with every field Laravel reads; bad requests rejected
+     before the model runs; model failures return status "error" with null
+     fields (never a 500); confidences rounded; numpy values JSON-safe
+
+ /retrain (existing)
+   - Background job, one per request, refused without DB URL or while
+     running; polling; < 50 labelled tickets skips, exactly 50 trains;
+     models unloaded around training; lock always released; status survives
+     DB failure
+
+ Endpoints (new — test_endpoints.py)
+   - /query passes message, session, attempt and history to Sari; defaults
+     when Laravel leaves fields out; invalid bodies rejected (422) without
+     calling the service; response has every key ChatController reads
+   - /summarise returns summary + subject; a failure is an error BODY
+     (HTTP 200) so the ticket form falls back to the transcript; invalid
+     messages rejected
+   - /ai-reply passes the ticket; language is only ever "en" or "id";
+     failure = HTTP 500 with the error (Laravel shows "AI unavailable");
+     description, category and priority required
+   - /resolve-sync hands the ticket to the resolution service with options
+     kept separate; failure = HTTP 500; notes required
+   - /ingest rebuilds the keyword index after ingesting
+   - /sync-drive starts a background job; the job runs sync → ingest →
+     index rebuild and completes, or records the error; unknown job =
+     not_found; status counts cached files, chunks and active jobs
+   - /predict/health ok when all three model files exist, error naming
+     the missing one, never crashes; / reports the service is up
+
+ Sari's logic (new — test_rag_service.py)
+   - Coreference: short / pronoun / phrase / continuation messages are
+     rewritten, long self-contained ones are not; only the last 3 turns are
+     sent; rate limit retried, falls back to the original wording
+   - Language detection (English vs Indonesian function words, default
+     Indonesian, ties = Indonesian) and RRF ranking; Indonesian questions
+     without common function words get an Indonesian answer and full BM25
+     weight (regression tests for P1)
+   - Hybrid retrieval: confidence = 1 − closest vector distance; keyword
+     (BM25) matches the vector search missed are fetched and included;
+     English queries rely mainly on vector search; BM25 index built once,
+     rebuilt after invalidation; empty knowledge base handled
+   - Routing: confident (≥ 0.65, threshold inclusive) → answer with unique
+     sources; low confidence on attempts 1–3 → clarifying question, no
+     sources; attempt 4 → suggest a report; retrieval uses the rewritten
+     question but the answer uses the villager's own wording
+   - Answer prompt: English-only instruction for English questions,
+     Indonesian otherwise; three rate limits → polite "busy" message
+   - Summary: JSON parsed (also inside ``` fences); transcript labelled
+     Warga / Sari; empty subject → None (Laravel fallback); empty summary,
+     non-JSON reply or three rate limits → error
+   - PIC reply: sentiment label + emoji; English reply only for English
+     tickets; unknown sentiment → neutral; resolution note used when given,
+     "don't invent actions" otherwise; empty reply or two rate limits →
+     error; default tone note
+
+ Resolution flow (new — test_resolution_service.py)
+   - Duration text (hari / jam / "Kurang dari 1 jam" / "Tidak diketahui"
+     for missing, invalid or reversed dates), ticket label, file-name slug
+   - Prompt demands anonymisation and carries notes, duration and unit;
+     missing notes marked; fences removed; empty document or three rate
+     limits → error
+   - No Drive: saved locally and still ingested, older version replaced
+   - With Drive: uploaded to Resolutions/YYYY-MM with the right file name,
+     existing file overwritten, Drive copy ingested, both old versions
+     replaced
+   - Drive failure or ingest failure reported in the body, never raised;
+     auto_sync off skips ingest only when Drive holds the file
+
+
+-------------------------------------------------------------------------------
+ 3. OBSERVATIONS (run 2) AND FIXES (run 3)
+-------------------------------------------------------------------------------
+ P1  Language detection misses some Indonesian questions. _detect_language
+     only looks for function words like "yang", "apa", "saya". A question
+     such as "Jam berapa kantor desa buka" contains none of them, so it is
+     treated as English: generate_answer then tells Gemini to answer in
+     English only, and BM25 keyword search is down-weighted.
+     STATUS: FIXED (run 3) — _detect_language now counts English AND
+     Indonesian function words (re-tokenised without punctuation) and
+     returns "en" only when English words outnumber Indonesian ones; no
+     clear English words → Indonesian, the knowledge base language. More
+     Indonesian markers added (berapa, mau, ada, tolong, mohon, jam…).
+     Tests: test_language_detection (11 cases),
+            test_a_tie_between_languages_counts_as_indonesian,
+            test_indonesian_question_without_common_function_words_is_not_answered_in_english (2),
+            test_indonesian_query_without_function_words_keeps_full_keyword_weight
+
+
+-------------------------------------------------------------------------------
+ 4. STILL NOT COVERED
+-------------------------------------------------------------------------------
+ - Real Gemini / Supabase / Google Drive behaviour (always faked here) —
+   belongs in system testing on the deployed service
+ - ingest_service, drive_service and db_service internals (file parsing,
+   chunking, Drive API calls, SQL)
+ - Model quality (F1 scores) — measured by the evaluate/ scripts

@@ -1,0 +1,431 @@
+"""
+Logic of services/rag_service.py — Sari's answers (coreference rewrite,
+hybrid retrieval, confidence routing), the ticket summary and the PIC reply
+draft. conftest.py swaps this module for a mock so main.py can be imported;
+here the REAL file is loaded under another name, with Gemini (requests.post)
+and the pgvector database functions replaced per test. Nothing reaches the
+network or the database: an unexpected Gemini call fails the test.
+"""
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+_spec = importlib.util.spec_from_file_location(
+    "rag_service_under_test", Path(__file__).resolve().parent.parent / "services" / "rag_service.py")
+rag = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rag)
+
+
+class FakeResponse:
+    def __init__(self, status_code=200, text=None, body=None):
+        self.status_code = status_code
+        self._body = body if body is not None else {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+
+    def json(self):
+        return self._body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+
+class Gemini:
+    """Queue of replies for requests.post; records every prompt it got."""
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.prompts = []
+        self.payloads = []
+
+    def __call__(self, url, json=None, timeout=None):
+        assert self.replies, "unexpected Gemini call"
+        self.payloads.append(json)
+        self.prompts.append(json["contents"][0]["parts"][0]["text"])
+        reply = self.replies.pop(0)
+        return reply if isinstance(reply, FakeResponse) else FakeResponse(text=reply)
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    """Default: any Gemini call or retry sleep fails / is instant."""
+    monkeypatch.setattr(rag.requests, "post", Gemini())
+    monkeypatch.setattr(rag.time, "sleep", lambda s: None)
+    rag.invalidate_bm25_index()
+    yield
+    rag.invalidate_bm25_index()
+
+
+def gemini(monkeypatch, *replies) -> Gemini:
+    fake = Gemini(*replies)
+    monkeypatch.setattr(rag.requests, "post", fake)
+    return fake
+
+
+LONG = "saya ingin bertanya mengenai prosedur lengkap pembuatan kartu keluarga baru untuk keluarga yang baru menikah di desa punggul"
+
+
+# ── Coreference gate (_needs_rewrite) ──────────────────────────────────────
+
+@pytest.mark.parametrize("message,expected", [
+    ("syaratnya apa saja?", True),                                   # short: always checked
+    (LONG, False),                                                   # long and self-contained
+    (LONG + " itu", True),                                           # pronoun
+    (LONG.replace("saya ingin", "bagaimana dengan"), True),          # multi-word phrase
+    ("dan " + LONG, True),                                           # starts with a continuation
+], ids=["short", "self-contained", "pronoun", "phrase", "continuation"])
+def test_rewrite_gate(message, expected):
+    assert rag._needs_rewrite(message) is expected
+
+
+def test_no_history_means_no_rewrite_call():
+    assert rag.resolve_coreference("syaratnya apa saja?", []) == "syaratnya apa saja?"
+
+
+def test_follow_up_question_is_rewritten_with_the_last_three_turns(monkeypatch):
+    fake = gemini(monkeypatch, "Apa saja syarat membuat KTP?")
+    history = [
+        {"role": "user", "content": "turn lama yang tidak dipakai"},
+        {"role": "user", "content": "Saya mau buat KTP"},
+        {"role": "assistant", "content": "Bisa di kantor desa"},
+        {"role": "user", "content": "Kapan buka?"},
+    ]
+
+    assert rag.resolve_coreference("syaratnya apa saja?", history) == "Apa saja syarat membuat KTP?"
+    assert "Saya mau buat KTP" in fake.prompts[0]
+    assert "turn lama" not in fake.prompts[0]
+
+
+def test_rewrite_retries_after_rate_limit_and_falls_back_to_the_original(monkeypatch):
+    history = [{"role": "user", "content": "Saya mau buat KTP"}]
+
+    gemini(monkeypatch, FakeResponse(429), "Apa syarat KTP?")
+    assert rag.resolve_coreference("syaratnya?", history) == "Apa syarat KTP?"
+
+    gemini(monkeypatch, FakeResponse(429), FakeResponse(429), FakeResponse(429))
+    assert rag.resolve_coreference("syaratnya?", history) == "syaratnya?"
+
+
+# ── Language + RRF helpers ─────────────────────────────────────────────────
+
+@pytest.mark.parametrize("text,lang", [
+    ("Bagaimana cara membuat KTP?", "id"),
+    ("Jam berapa kantor desa buka", "id"),          # was "en" before the fix (P1)
+    ("Kantor desa buka hari Sabtu?", "id"),         # no marker words at all → default id
+    ("KTP?", "id"),
+    ("Lampu jalan mati sudah 3 hari", "id"),
+    ("saya butuh surat", "id"),
+    ("How do I get an ID card?", "en"),
+    ("When does the village office open?", "en"),
+    ("Where can I report a broken street light", "en"),
+    ("how to buat KTP", "en"),                      # mostly English words
+])
+def test_language_detection(text, lang):
+    assert rag._detect_language(text) == lang
+
+
+def test_a_tie_between_languages_counts_as_indonesian():
+    assert rag._detect_language("saya need") == "id"
+
+
+def test_rrf_score_rewards_higher_ranks():
+    assert rag._rrf_score(1) > rag._rrf_score(2) > rag._rrf_score(rag.RETRIEVE_N + 1)
+    assert rag._rrf_score(0) == 1 / rag.RRF_K
+
+
+# ── Hybrid retrieval ───────────────────────────────────────────────────────
+
+DOCS = {
+    "ktp": "syarat membuat ktp elektronik di desa punggul",
+    "kk": "syarat membuat kartu keluarga baru",
+    "jam": "jam layanan kantor desa senin sampai jumat",
+    "sampah": "jadwal pengangkutan sampah setiap rabu",
+}
+
+
+@pytest.fixture
+def knowledge_base(monkeypatch):
+    """Four chunks; vector search returns ids in the order a test sets."""
+    kb = {"vector": [("jam", 0.30), ("ktp", 0.45)]}
+    meta = lambda i: {"file_name": f"{i}.pdf"}
+
+    monkeypatch.setattr(rag, "get_embedding", lambda text: [0.1, 0.2])
+    monkeypatch.setattr(rag, "count_chunks", lambda: len(DOCS))
+    monkeypatch.setattr(rag, "get_all_chunks", lambda: {"ids": list(DOCS), "documents": list(DOCS.values())})
+    monkeypatch.setattr(rag, "query_chunks", lambda emb, n: {
+        "ids": [[i for i, _ in kb["vector"]]],
+        "documents": [[DOCS[i] for i, _ in kb["vector"]]],
+        "distances": [[d for _, d in kb["vector"]]],
+        "metadatas": [[meta(i) for i, _ in kb["vector"]]],
+    })
+    monkeypatch.setattr(rag, "get_chunks_by_ids", lambda ids: {
+        "ids": ids, "documents": [DOCS[i] for i in ids], "metadatas": [meta(i) for i in ids],
+    })
+    return kb
+
+
+def test_confidence_comes_from_the_closest_vector_match(knowledge_base):
+    _, _, confidence = rag.hybrid_retrieve("jam layanan kantor desa")
+
+    assert confidence == 0.7   # 1 - 0.30
+
+
+def test_keyword_matches_are_added_even_when_vector_search_missed_them(knowledge_base):
+    docs, metas, _ = rag.hybrid_retrieve("syarat untuk membuat kartu keluarga")   # Indonesian
+
+    assert len(docs) == rag.FINAL_N
+    assert DOCS["kk"] in docs   # only BM25 found it
+    assert {"file_name": "kk.pdf"} in metas
+
+
+def test_english_queries_lean_on_vector_search(knowledge_base):
+    # Same keyword overlap with "kk"; vector search ranks jam, ktp first
+    knowledge_base["vector"] = [("jam", 0.30), ("ktp", 0.45), ("sampah", 0.6)]
+
+    docs, _, _ = rag.hybrid_retrieve("how do I get a kartu keluarga baru")   # English
+
+    assert docs[0] == DOCS["jam"]
+
+
+def test_bm25_index_is_built_once_and_rebuilt_after_invalidation(knowledge_base, monkeypatch):
+    builds = []
+    monkeypatch.setattr(rag, "get_all_chunks",
+                        lambda: builds.append(1) or {"ids": list(DOCS), "documents": list(DOCS.values())})
+
+    rag.get_bm25_index()
+    rag.get_bm25_index()
+    rag.invalidate_bm25_index()
+    rag.get_bm25_index()
+
+    assert len(builds) == 2
+
+
+def test_empty_knowledge_base_gives_an_empty_index(monkeypatch):
+    monkeypatch.setattr(rag, "count_chunks", lambda: 0)
+
+    _, ids = rag.get_bm25_index()
+
+    assert ids == []
+
+
+# ── Answer routing (query_knowledge_base) ──────────────────────────────────
+
+@pytest.fixture
+def pipeline(monkeypatch):
+    """Retrieval returns state['confidence']; Gemini answer/clarification stubbed."""
+    state = {"confidence": 0.9, "answered": [], "clarified": []}
+    monkeypatch.setattr(rag, "resolve_coreference", lambda m, h: m)
+    monkeypatch.setattr(rag, "hybrid_retrieve", lambda m: (
+        ["dok 1", "dok 2"], [{"file_name": "a.pdf"}, {"file_name": "a.pdf"}, {}], state["confidence"]))
+    monkeypatch.setattr(rag, "generate_answer",
+                        lambda q, c: state["answered"].append((q, c)) or "Jawaban Sari")
+    monkeypatch.setattr(rag, "get_clarification_question",
+                        lambda q, c: state["clarified"].append(q) or "Maksudnya surat apa?")
+    return state
+
+
+def test_confident_answer_lists_its_sources_once(pipeline):
+    r = rag.query_knowledge_base("Jam buka kantor?", attempt=1)
+
+    assert r["answer"] == "Jawaban Sari"
+    assert r["suggest_ticket"] is False
+    assert r["clarification"] is None
+    assert sorted(r["sources"]) == ["a.pdf", "unknown"]
+    assert pipeline["answered"] == [("Jam buka kantor?", "dok 1\n\n---\n\ndok 2")]
+
+
+def test_exactly_at_the_threshold_counts_as_confident(pipeline):
+    pipeline["confidence"] = rag.THRESHOLD
+
+    assert rag.query_knowledge_base("Jam buka?", attempt=1)["answer"] == "Jawaban Sari"
+
+
+@pytest.mark.parametrize("attempt", [1, 2, 3])
+def test_low_confidence_asks_a_clarifying_question_first(pipeline, attempt):
+    pipeline["confidence"] = 0.4
+
+    r = rag.query_knowledge_base("surat?", attempt=attempt)
+
+    assert r["answer"] is None
+    assert r["clarification"] == "Maksudnya surat apa?"
+    assert r["suggest_ticket"] is False
+    assert r["sources"] == []
+    assert pipeline["answered"] == []
+
+
+def test_fourth_low_confidence_attempt_suggests_a_report(pipeline):
+    pipeline["confidence"] = 0.4
+
+    r = rag.query_knowledge_base("surat?", attempt=4)
+
+    assert r["suggest_ticket"] is True
+    assert "tiket" in r["answer"]
+    assert r["clarification"] is None
+    assert pipeline["clarified"] == [] and pipeline["answered"] == []
+
+
+def test_villager_sees_their_own_wording_not_the_rewrite(pipeline, monkeypatch):
+    seen = []
+    monkeypatch.setattr(rag, "resolve_coreference", lambda m, h: "Apa syarat membuat KTP?")
+    monkeypatch.setattr(rag, "hybrid_retrieve", lambda m: seen.append(m) or (["dok"], [{}], 0.9))
+
+    rag.query_knowledge_base("syaratnya?", conversation_history=[{"role": "user", "content": "KTP"}])
+
+    assert seen == ["Apa syarat membuat KTP?"]                # retrieval uses the rewrite
+    assert pipeline["answered"][0][0] == "syaratnya?"         # the answer prompt uses the original
+
+
+# ── Answer generation ──────────────────────────────────────────────────────
+
+def test_english_question_gets_an_english_only_instruction(monkeypatch):
+    fake = gemini(monkeypatch, "The office opens at 8.")
+
+    assert rag.generate_answer("When does the office open", "konteks") == "The office opens at 8."
+    assert "respond in English only" in fake.prompts[0]
+
+
+def test_indonesian_question_is_answered_in_indonesian(monkeypatch):
+    fake = gemini(monkeypatch, "Kantor buka jam 8.")
+
+    rag.generate_answer("Kapan kantor desa buka?", "konteks")
+
+    assert fake.prompts[0].startswith("Respond in Bahasa Indonesia.")
+
+
+@pytest.mark.parametrize("question", ["Jam berapa kantor desa buka", "Kantor desa buka hari Sabtu?"])
+def test_indonesian_question_without_common_function_words_is_not_answered_in_english(monkeypatch, question):
+    # Regression for observation P1: these used to get "respond in English only"
+    fake = gemini(monkeypatch, "Kantor buka jam 8.")
+
+    rag.generate_answer(question, "konteks")
+
+    assert fake.prompts[0].startswith("Respond in Bahasa Indonesia.")
+    assert "English only" not in fake.prompts[0]
+
+
+def test_indonesian_query_without_function_words_keeps_full_keyword_weight(knowledge_base, capsys):
+    rag.hybrid_retrieve("Jam layanan kantor desa")
+
+    assert "query_lang=id bm25_weight=1.0" in capsys.readouterr().out
+
+
+def test_answer_after_three_rate_limits_is_a_polite_busy_message(monkeypatch):
+    gemini(monkeypatch, FakeResponse(429), FakeResponse(429), FakeResponse(429))
+
+    assert "sibuk" in rag.generate_answer("Kapan kantor buka?", "konteks")
+
+
+# ── Ticket summary (/summarise) ────────────────────────────────────────────
+
+CHAT = [{"role": "user", "content": "Lampu jalan di banjar mati"},
+        {"role": "assistant", "content": "Silakan buat laporan"}]
+
+
+def test_summary_and_subject_come_from_geminis_json(monkeypatch):
+    fake = gemini(monkeypatch, json.dumps({"subject": "Lampu jalan banjar mati", "summary": " Warga melaporkan lampu mati. "}))
+
+    assert rag.summarise_conversation(CHAT) == {"subject": "Lampu jalan banjar mati", "summary": "Warga melaporkan lampu mati."}
+    assert "Warga: Lampu jalan di banjar mati" in fake.prompts[0]
+    assert "Sari: Silakan buat laporan" in fake.prompts[0]
+    assert "Bahasa Indonesia" in fake.prompts[0]
+    assert fake.payloads[0]["generationConfig"]["responseMimeType"] == "application/json"
+
+
+def test_summary_survives_code_fences(monkeypatch):
+    gemini(monkeypatch, '```json\n{"subject": "Jalan rusak", "summary": "Jalan berlubang."}\n```')
+
+    assert rag.summarise_conversation(CHAT)["subject"] == "Jalan rusak"
+
+
+@pytest.mark.parametrize("subject", ["", None, '""'])
+def test_missing_subject_is_none_so_laravel_uses_its_fallback(monkeypatch, subject):
+    gemini(monkeypatch, json.dumps({"subject": subject, "summary": "Jalan berlubang."}))
+
+    assert rag.summarise_conversation(CHAT)["subject"] is None
+
+
+def test_summary_without_text_is_an_error(monkeypatch):
+    gemini(monkeypatch, json.dumps({"subject": "Judul", "summary": "  "}))
+
+    with pytest.raises(ValueError):
+        rag.summarise_conversation(CHAT)
+
+
+def test_summary_gives_up_after_three_rate_limits(monkeypatch):
+    gemini(monkeypatch, FakeResponse(429), FakeResponse(429), FakeResponse(429))
+
+    with pytest.raises(RuntimeError):
+        rag.summarise_conversation(CHAT)
+
+
+def test_summary_rejects_a_non_json_reply(monkeypatch):
+    gemini(monkeypatch, "Maaf, saya tidak bisa.")
+
+    with pytest.raises(json.JSONDecodeError):
+        rag.summarise_conversation(CHAT)
+
+
+# ── PIC reply draft (/ai-reply) ────────────────────────────────────────────
+
+def reply_json(**fields):
+    return json.dumps({"sentiment": "kecewa", "reply_id": " Mohon maaf atas ketidaknyamanannya. ",
+                       "reply_en": "We apologise.", "tone_note": "Empati", **fields})
+
+
+def test_reply_draft_with_sentiment_label_and_emoji(monkeypatch):
+    gemini(monkeypatch, reply_json())
+
+    r = rag.generate_ai_reply("Lampu mati 3 hari!", "Infrastruktur", "tinggi")
+
+    assert r["sentiment"] == "kecewa"
+    assert (r["sentiment_label"], r["sentiment_emoji"]) == rag.SENTIMENTS["kecewa"]
+    assert r["reply_id"] == "Mohon maaf atas ketidaknyamanannya."
+    assert r["reply_en"] is None   # only filled for English tickets
+
+
+def test_english_ticket_also_gets_an_english_reply(monkeypatch):
+    fake = gemini(monkeypatch, reply_json())
+
+    r = rag.generate_ai_reply("Light is broken", "Infrastruktur", "sedang", language="en")
+
+    assert r["reply_en"] == "We apologise."
+    assert "reply_en" in fake.prompts[0] and "Bahasa Inggris" in fake.prompts[0]
+
+
+def test_unknown_sentiment_falls_back_to_neutral(monkeypatch):
+    gemini(monkeypatch, reply_json(sentiment="marah_sekali"))
+
+    r = rag.generate_ai_reply("Lampu mati", "Infrastruktur", "sedang")
+
+    assert r["sentiment"] == "netral"
+    assert r["sentiment_label"] == "Neutral"
+
+
+def test_resolution_note_is_given_to_gemini_when_present(monkeypatch):
+    fake = gemini(monkeypatch, reply_json(), reply_json())
+
+    rag.generate_ai_reply("Lampu mati", "Infrastruktur", "sedang", resolution_note="Lampu sudah diganti")
+    rag.generate_ai_reply("Lampu mati", "Infrastruktur", "sedang")
+
+    assert "Catatan tindakan dari perangkat desa: Lampu sudah diganti" in fake.prompts[0]
+    assert "tanpa mengarang tindakan" in fake.prompts[1]
+
+
+def test_reply_without_text_is_an_error(monkeypatch):
+    gemini(monkeypatch, reply_json(reply_id=""))
+
+    with pytest.raises(ValueError):
+        rag.generate_ai_reply("Lampu mati", "Infrastruktur", "sedang")
+
+
+def test_reply_gives_up_after_two_rate_limits(monkeypatch):
+    gemini(monkeypatch, FakeResponse(429), FakeResponse(429))
+
+    with pytest.raises(RuntimeError):
+        rag.generate_ai_reply("Lampu mati", "Infrastruktur", "sedang")
+
+
+def test_missing_tone_note_gets_a_default(monkeypatch):
+    gemini(monkeypatch, reply_json(tone_note=None, sentiment="sopan"))
+
+    assert rag.generate_ai_reply("Terima kasih", "Umum", "rendah")["tone_note"] == "Reply adjusted for polite tone"

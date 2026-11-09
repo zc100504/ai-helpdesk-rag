@@ -1,4 +1,5 @@
 import os
+import re
 import requests
 import time
 from dotenv import load_dotenv
@@ -170,24 +171,40 @@ Kembalikan HANYA pertanyaan yang sudah ditulis ulang, tidak ada penjelasan lain.
 
 # ── Hybrid retrieval ──────────────────────────────────────────────────────────
 
-# Common short Indonesian function words that rarely appear in English text.
-# A query is treated as English unless it contains one of these.
+# Common short function / question words of each language. Content words
+# (kantor, desa, KTP…) say nothing about the language, so they're not here.
 _ID_MARKER_WORDS = {
     "yang", "dan", "di", "ke", "dari", "untuk", "dengan", "pada", "adalah",
     "ini", "itu", "saya", "anda", "tidak", "atau", "jika", "bagaimana",
     "apa", "apakah", "bisa", "boleh", "akan", "sudah", "belum", "juga",
     "dapat", "cara", "mengapa", "kenapa", "siapa", "kapan", "dimana",
+    "berapa", "mana", "mau", "ingin", "ada", "kami", "kita", "aku", "kok",
+    "tolong", "mohon", "bapak", "ibu", "pak", "bu", "gimana", "kalau",
+    "tapi", "masih", "sedang", "harus", "perlu", "sampai", "jam",
+}
+_EN_MARKER_WORDS = {
+    "the", "a", "an", "is", "are", "was", "were", "be", "do", "does", "did",
+    "i", "my", "me", "you", "your", "we", "our", "it", "this", "that",
+    "what", "how", "when", "where", "why", "who", "which", "can", "could",
+    "would", "should", "will", "to", "of", "for", "in", "on", "with",
+    "and", "or", "not", "please", "there", "have", "has", "get", "need",
 }
 
 
 def _detect_language(text: str) -> str:
     """
-    Cheap heuristic language check: 'id' if the text contains any common
-    Indonesian function word, else 'en'. Good enough to gate BM25 weighting
-    — it doesn't need to be a real language detector.
+    Cheap heuristic language check, good enough to pick the answer language
+    and gate BM25 weighting — not a real language detector.
+
+    Counts English vs Indonesian function words and defaults to Indonesian:
+    most villagers write Indonesian and the knowledge base is Indonesian, so
+    a question with no clear English words ("Jam berapa kantor desa buka")
+    must not be answered in English.
     """
-    words = set(text.lower().split())
-    return "id" if words & _ID_MARKER_WORDS else "en"
+    words = re.findall(r"[a-z']+", text.lower())
+    en = sum(w in _EN_MARKER_WORDS for w in words)
+    id_ = sum(w in _ID_MARKER_WORDS for w in words)
+    return "en" if en > id_ else "id"
 
 
 def _rrf_score(rank: int) -> float:
