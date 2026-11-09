@@ -1,0 +1,7 @@
+# Extra tools for the offline training / experiment scripts
+# (services/finetune_*.py, train_model.py, hierarchical_classifier.py).
+# Not needed by the running service or the Docker image.
+#   pip install -r requirements.txt -r requirements-train.txt
+matplotlib==3.11.2
+mlflow==3.16.0
+wandb==0.28.1

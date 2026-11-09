@@ -20,7 +20,12 @@ GEMINI_KEY  = os.getenv("GEMINI_API_KEY")
 # Documents now sourced from Google Drive
 KB_PATH     = "data/kb_documents"
 EMBED_URL   = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2-preview:embedContent?key={GEMINI_KEY}"
-POPPLER_PATH = r"C:\Users\zc\Final Year Project\poppler-25.12.0\Library\bin"
+# Poppler (pdf2image, for scanned PDFs): on Windows it lives in a folder next to
+# the project; on Linux (Docker / AWS) poppler-utils is on PATH, so None.
+POPPLER_PATH = os.getenv("POPPLER_PATH") or (
+    r"C:\Users\zc\Final Year Project\poppler-25.12.0\Library\bin"
+    if platform.system() == "Windows" else None
+)
 
 # Indonesian document heading keywords used as semantic split anchors
 HEADING_PATTERN = re.compile(

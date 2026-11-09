@@ -1,0 +1,28 @@
+# Secrets — mounted at run time, never baked into the image
+.env
+.env.*
+service-account.json
+scripts/client_secret*.json
+scripts/drive-token.json
+
+# Large / local-only — mounted as volumes or not needed at run time
+venv
+models
+data
+mlruns
+wandb
+current
+evaluate
+*.db
+
+# Dev / docs / VCS
+.git
+.github
+.claude
+CLAUDE.md
+docs
+tests
+.pytest_cache
+__pycache__
+**/__pycache__
+*.pyc

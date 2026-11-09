@@ -30,3 +30,6 @@ data/*_backup*.csv
 data/priority_training_data.csv
 # Local resolution docs (Drive upload not configured) + Drive download cache
 data/resolutions/
+
+# Docker: credentials mounted into the container (docker-compose.yml)
+secrets/

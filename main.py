@@ -18,6 +18,7 @@ os.environ.setdefault('TRANSFORMERS_OFFLINE', '1')
 
 import threading
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import List
 from fastapi import FastAPI
@@ -84,7 +85,30 @@ def _run_sync_background(job_id: str):
             'completed_at': datetime.now().isoformat(),
         })
 
-app = FastAPI(title="AI Helpdesk RAG Service")
+def _warm_up_models():
+    """
+    Load the three triage models right after start-up. They load lazily on
+    the first /predict, which takes 30–60 s on CPU — longer than Laravel
+    waits (30 s) — so without this the first ticket after every restart
+    gets no AI suggestion. Never raises: /predict still loads lazily.
+    """
+    try:
+        ml_predict("pemanasan model")
+        print("[ML] Models warmed up")
+    except Exception as e:
+        print(f"[ML] Warm-up failed (models load on the first /predict): {e}")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    # On in the Docker image (PRELOAD_MODELS=1); off by default so local dev
+    # with --reload and the tests stay fast
+    if os.getenv("PRELOAD_MODELS") == "1":
+        threading.Thread(target=_warm_up_models, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="AI Helpdesk RAG Service", lifespan=lifespan)
 
 class QueryRequest(BaseModel):
     message: str

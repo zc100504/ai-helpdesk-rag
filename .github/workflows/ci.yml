@@ -1,0 +1,71 @@
+# Python service CI: pytest (Gemini, Supabase and Drive are faked in the
+# tests), then the Docker image on pushes to main. Nothing is deployed here.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: pytest (Python 3.13)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies (CPU torch first)
+        run: |
+          pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run tests
+        env:
+          HF_HUB_OFFLINE: "1"
+          TRANSFORMERS_OFFLINE: "1"
+        run: python -m pytest -v --junitxml=junit.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-report
+          path: junit.xml
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: tests
+    # Large image (torch + IndoBERT base): only on main / manual runs
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space for the torch layers
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - name: Build image (not pushed)
+        run: docker build -t bantu-desa-rag:ci .
+      - name: Image starts and answers /
+        run: |
+          docker run -d --name rag -p 8001:8001 bantu-desa-rag:ci
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8001/ > /dev/null; then echo "rag is up"; exit 0; fi
+            sleep 3
+          done
+          docker logs rag
+          exit 1

@@ -60,9 +60,11 @@ _priority_le    = None
 _pic_bundle     = None
 _frozen_bert    = None
 
-# FastAPI runs sync endpoints in a threadpool, so guard lazy loading
-# (and reset_models) against concurrent requests loading twice.
-_load_lock = threading.Lock()
+# FastAPI runs sync endpoints in a threadpool, so guard EVERY lazy load
+# (and reset_models) against concurrent requests loading twice — including
+# the start-up warm-up (main.py), which can overlap the first request.
+# Re-entrant, so one loader may call another while holding it.
+_load_lock = threading.RLock()
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
@@ -82,9 +84,10 @@ def read_champion(json_path: Path) -> dict:
 
 def get_tokenizer():
     global _tokenizer
-    if _tokenizer is None:
-        _tokenizer = AutoTokenizer.from_pretrained(INDOBERT_MODEL)
-    return _tokenizer
+    with _load_lock:
+        if _tokenizer is None:
+            _tokenizer = AutoTokenizer.from_pretrained(INDOBERT_MODEL)
+        return _tokenizer
 
 
 def _load_finetuned(path: Path, name: str):
@@ -159,27 +162,29 @@ def reset_models():
 def load_pic_model():
     """Load frozen IndoBERT + LinearSVC bundle (only pic_clf is used)."""
     global _pic_bundle
-    if _pic_bundle is None:
-        if not PIC_MODEL_PATH.exists():
-            raise FileNotFoundError(
-                f"PIC model not found at {PIC_MODEL_PATH}. "
-                "Run services/train_model.py first."
-            )
-        _pic_bundle = joblib.load(PIC_MODEL_PATH)
-        print(f"[ML] PIC model loaded from {PIC_MODEL_PATH.name} "
-              "(frozen baseline)")
-    return _pic_bundle
+    with _load_lock:
+        if _pic_bundle is None:
+            if not PIC_MODEL_PATH.exists():
+                raise FileNotFoundError(
+                    f"PIC model not found at {PIC_MODEL_PATH}. "
+                    "Run services/train_model.py first."
+                )
+            _pic_bundle = joblib.load(PIC_MODEL_PATH)
+            print(f"[ML] PIC model loaded from {PIC_MODEL_PATH.name} "
+                  "(frozen baseline)")
+        return _pic_bundle
 
 
 def get_frozen_bert():
     """Load frozen IndoBERT encoder for PIC embeddings."""
     global _frozen_bert
-    if _frozen_bert is None:
-        _frozen_bert = AutoModel.from_pretrained(INDOBERT_MODEL)
-        _frozen_bert.to(device)
-        _frozen_bert.eval()
-        print("[ML] Frozen IndoBERT loaded for PIC")
-    return _frozen_bert
+    with _load_lock:
+        if _frozen_bert is None:
+            _frozen_bert = AutoModel.from_pretrained(INDOBERT_MODEL)
+            _frozen_bert.to(device)
+            _frozen_bert.eval()
+            print("[ML] Frozen IndoBERT loaded for PIC")
+        return _frozen_bert
 
 
 def get_text_embedding(text: str) -> np.ndarray:
