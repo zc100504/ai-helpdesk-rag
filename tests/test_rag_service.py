@@ -110,6 +110,43 @@ def test_rewrite_retries_after_rate_limit_and_falls_back_to_the_original(monkeyp
     assert rag.resolve_coreference("syaratnya?", history) == "syaratnya?"
 
 
+# DO6 (live, 2026-11-11): the first message of a chat was "rewritten" by
+# Gemini although there was nothing to resolve, and the rewrite came back
+# cut off: "Bagaimana aturan pengelolaan sampah di Desa Punggul?" →
+# "Bagaimana aturan" (score 0.795 → 0.478, so Sari didn't answer).
+
+def test_first_message_of_a_chat_is_never_rewritten():
+    # Laravel saves the message first, so the history holds only that message
+    msg = "Bagaimana aturan pengelolaan sampah di Desa Punggul?"   # offline: a Gemini call would fail
+    assert rag.resolve_coreference(msg, [{"role": "user", "content": msg}]) == msg
+
+
+def test_a_cut_off_rewrite_is_ignored(monkeypatch):
+    gemini(monkeypatch, "Bagaimana aturan")
+    history = [{"role": "user", "content": "Halo"}, {"role": "assistant", "content": "Halo, ada yang bisa dibantu?"},
+               {"role": "user", "content": "Bagaimana aturan pengelolaan sampah di Desa Punggul?"}]
+
+    assert rag.resolve_coreference("Bagaimana aturan pengelolaan sampah di Desa Punggul?", history) \
+        == "Bagaimana aturan pengelolaan sampah di Desa Punggul?"
+
+
+def test_a_short_reply_can_still_be_expanded(monkeypatch):
+    gemini(monkeypatch, "Tolong cek got yang tersumbat di Banjar Tengah")
+    history = [{"role": "user", "content": "Got di depan rumah saya tersumbat"},
+               {"role": "assistant", "content": "Di mana lokasinya?"},
+               {"role": "user", "content": "Banjar Tengah"}]
+
+    assert rag.resolve_coreference("Got di depan rumah saya tersumbat Banjar Tengah", history) \
+        == "Tolong cek got yang tersumbat di Banjar Tengah"
+
+
+def test_gemini_text_split_over_several_parts_is_read_whole():
+    body = {"candidates": [{"content": {"parts": [
+        {"text": "Bagaimana aturan "}, {"text": "pengelolaan sampah?"}, {"thought": True, "text": "(thinking)"}]}}]}
+
+    assert rag._gemini_text(body) == "Bagaimana aturan pengelolaan sampah?"
+
+
 # ── Language + RRF helpers ─────────────────────────────────────────────────
 
 @pytest.mark.parametrize("text,lang", [

@@ -30,6 +30,13 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 
 
+def _gemini_text(body: dict) -> str:
+    """All text of Gemini's first candidate. A reply can come in several
+    parts; reading only parts[0] could cut a sentence short (DO6)."""
+    parts = body["candidates"][0]["content"].get("parts", [])
+    return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+
+
 def _retry_later(r, attempt: int, rate_limit_wait: float | None = None) -> bool:
     """Wait and return True when this Gemini response is worth retrying."""
     if r.status_code not in RETRYABLE_STATUS:
@@ -136,6 +143,24 @@ def _needs_rewrite(message: str) -> bool:
     return False
 
 
+def _earlier_turns(message: str, conversation_history: list) -> list:
+    """History without the current message. Laravel saves the villager's
+    message before it builds the history, so the last entry is usually the
+    message itself — on a chat's first message nothing earlier exists (DO6)."""
+    turns = list(conversation_history or [])
+    if turns and turns[-1].get("role") == "user" and \
+            turns[-1].get("content", "").strip() in message.strip():
+        turns = turns[:-1]
+    return turns
+
+
+def _looks_cut_off(original: str, rewritten: str) -> bool:
+    """A rewrite should make a question MORE complete. One that kept less than
+    half of the words (seen live: "Bagaimana aturan pengelolaan sampah di Desa
+    Punggul?" → "Bagaimana aturan") is broken — keep the villager's words."""
+    return len(rewritten.split()) < max(3, len(original.split()) // 2)
+
+
 def resolve_coreference(message: str, conversation_history: list) -> str:
     """
     Rewrite `message` into a self-contained question using the last 3
@@ -146,7 +171,10 @@ def resolve_coreference(message: str, conversation_history: list) -> str:
         [{"role": "user"|"assistant", "content": "..."},  ...]
     Only the last 3 entries are used.
     """
-    if not conversation_history or not _needs_rewrite(message):
+    if not _earlier_turns(message, conversation_history):
+        print(f"  [COREF-SKIP] first message of the chat, nothing to resolve")
+        return message
+    if not _needs_rewrite(message):
         print(f"  [COREF-SKIP] message is self-contained, no rewrite needed")
         return message
 
@@ -179,7 +207,11 @@ Kembalikan HANYA pertanyaan yang sudah ditulis ulang, tidak ada penjelasan lain.
         if _retry_later(r, attempt):
             continue
         r.raise_for_status()
-        rewritten = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        rewritten = _gemini_text(r.json()).strip()
+
+        if rewritten and _looks_cut_off(message, rewritten):
+            print(f'  [COREF] ignored a broken rewrite: "{rewritten}" (kept "{message}")')
+            return message
 
         if rewritten and rewritten != message:
             print(f'  [COREF] original:  "{message}"')
@@ -374,7 +406,7 @@ Answer:"""
         if _retry_later(r, attempt):
             continue
         r.raise_for_status()
-        return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        return _gemini_text(r.json())
 
     return "Maaf, sistem sedang sibuk. Silakan coba lagi dalam beberapa detik."
 
@@ -394,7 +426,7 @@ Return only the question, nothing else."""
         if _retry_later(r, attempt):
             continue
         r.raise_for_status()
-        return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        return _gemini_text(r.json()).strip()
     return None
 
 
@@ -452,7 +484,7 @@ Balas dalam format JSON saja: {{"subject": "...", "summary": "..."}}"""
         if _retry_later(r, attempt):
             continue
         r.raise_for_status()
-        text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        text = _gemini_text(r.json()).strip()
         # Strip ``` fences in case the model adds them anyway
         if text.startswith("```"):
             text = text.strip("`").removeprefix("json").strip()
@@ -557,7 +589,7 @@ Balas HANYA dalam format JSON ini:
         if _retry_later(r, attempt, rate_limit_wait=5):
             continue
         r.raise_for_status()
-        text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        text = _gemini_text(r.json()).strip()
         # Strip ``` fences in case the model adds them anyway
         if text.startswith("```"):
             text = text.strip("`").removeprefix("json").strip()

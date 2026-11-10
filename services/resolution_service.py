@@ -136,7 +136,9 @@ Balas HANYA dengan dokumen Markdown, tanpa pembuka atau penutup."""
             time.sleep((attempt + 1) * 10)
             continue
         r.raise_for_status()
-        text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        # All text parts, not only parts[0] (a reply can be split — DO6)
+        parts = r.json()["candidates"][0]["content"].get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
         # Strip ``` fences if the model wrapped the document anyway
         text = re.sub(r'^```(?:markdown|md)?\s*|\s*```$', '', text).strip()
         if not text:

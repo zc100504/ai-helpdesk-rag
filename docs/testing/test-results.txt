@@ -3,8 +3,8 @@
  FastAPI service: pytest
 ===============================================================================
 
-Latest run      : 2026-11-11 (run 7, after fixing DO3 — "not in the documents")
-Result          : PASSED — 197 tests, 0 failed, 0 errors, 0 skipped
+Latest run      : 2026-11-11 (run 8, after fixing DO6 — first question rewritten)
+Result          : PASSED — 201 tests, 0 failed, 0 errors, 0 skipped
 Duration        : 0.65 s inside pytest (about 50 s including importing the
                   ML libraries on startup)
 
@@ -68,6 +68,22 @@ Run history
                                  question correctly becomes a clarification:
                                  the old answer already said the amount isn't
                                  in the documents
+ 8    2026-11-11    201       0  DO6 fixed (found by replaying the demo data
+                                 on the LIVE site after deploying runs 5–7):
+                                 the first message of every chat was sent to
+                                 Gemini for "coreference rewriting" — Laravel
+                                 saves the message before building the
+                                 history, so the history was never empty —
+                                 and the rewrite sometimes came back cut off
+                                 ("Bagaimana aturan pengelolaan sampah di
+                                 Desa Punggul?" → "Bagaimana aturan", score
+                                 0.795 → 0.478: Sari couldn't answer). Now:
+                                 no rewrite without an earlier turn; a
+                                 rewrite keeping < half the words is
+                                 rejected; all text parts of a Gemini reply
+                                 are read (not only parts[0]). +4 tests.
+                                 Real check: 12/12 demo questions answered
+                                 with exactly the original scores (stable)
 
 Environment
 -----------
@@ -96,6 +112,7 @@ Raw outputs
   Run 5: docs/testing/pytest-run-2026-11-10-r5.txt  + junit-2026-11-10-r5.xml
   Run 6: docs/testing/pytest-run-2026-11-10-r6.txt  + junit-2026-11-10-r6.xml
   Run 7: docs/testing/pytest-run-2026-11-11-r7.txt  + junit-2026-11-11-r7.xml
+  Run 8: docs/testing/pytest-run-2026-11-11-r8.txt  + junit-2026-11-11-r8.xml
 
 
 -------------------------------------------------------------------------------
