@@ -3,8 +3,8 @@
  FastAPI service: pytest
 ===============================================================================
 
-Latest run      : 2026-11-11 (run 8, after fixing DO6 — first question rewritten)
-Result          : PASSED — 201 tests, 0 failed, 0 errors, 0 skipped
+Latest run      : 2026-11-11 (run 9, after fixing DO7 — chat hanging on rate limits)
+Result          : PASSED — 208 tests, 0 failed, 0 errors, 0 skipped
 Duration        : 0.65 s inside pytest (about 50 s including importing the
                   ML libraries on startup)
 
@@ -84,6 +84,25 @@ Run history
                                  are read (not only parts[0]). +4 tests.
                                  Real check: 12/12 demo questions answered
                                  with exactly the original scores (stable)
+ 9    2026-11-11    208       0  DO7 fixed: on Gemini 429 a chat message
+                                 could hang > 2 min (waits 10+20+30 s per
+                                 call, also after the last try; and the chat
+                                 calls had no request timeout — one reply
+                                 took 39 s with no retry). Now: every request
+                                 has a time budget (chat 22 s, summary 10 s,
+                                 AI reply 22 s — inside Laravel's timeouts);
+                                 rate-limit waits 2 s / 4 s, none after the
+                                 last try; every Gemini call has a timeout
+                                 from the remaining budget; a slow, rate-
+                                 limited or overloaded Gemini becomes
+                                 GeminiBusy → Sari replies "Maaf, Sari sedang
+                                 sibuk…" with confidence null (Laravel's
+                                 streak skips it). +7 tests (3 old ones
+                                 rewritten for the new behaviour). Real
+                                 burst of 20 chat queries: slowest reply
+                                 39.5 s before the timeouts, 13.2 s after;
+                                 the key's per-minute quota recovered within
+                                 a minute (not the daily one)
 
 Environment
 -----------
@@ -113,6 +132,7 @@ Raw outputs
   Run 6: docs/testing/pytest-run-2026-11-10-r6.txt  + junit-2026-11-10-r6.xml
   Run 7: docs/testing/pytest-run-2026-11-11-r7.txt  + junit-2026-11-11-r7.xml
   Run 8: docs/testing/pytest-run-2026-11-11-r8.txt  + junit-2026-11-11-r8.xml
+  Run 9: docs/testing/pytest-run-2026-11-11-r9.txt  + junit-2026-11-11-r9.xml
 
 
 -------------------------------------------------------------------------------

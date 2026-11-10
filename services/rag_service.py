@@ -1,7 +1,9 @@
+import contextvars
 import os
 import re
 import requests
 import time
+from contextlib import contextmanager
 from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
 from services.db_service import (
@@ -25,9 +27,51 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5
 
 # Gemini answers 429 when rate-limited and 500/502/503/504 when it is briefly
 # overloaded (a 503 reached a villager on the live VM — test-results DO4).
-# Both are worth another try. Overload waits are short: Laravel gives up on
-# /query after 30 s.
+# Both are worth another try, but only while the caller is still waiting:
+# with 10 + 20 + 30 s rate-limit waits one chat message hung for over two
+# minutes while Laravel gives up after 30 s (DO7). So the waits are short,
+# there is no wait after the last try, and each request has a time budget.
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+
+# Seconds each Laravel caller waits, minus a margin for the work itself
+CHAT_BUDGET_S      = 22   # /query      — Laravel Http::timeout(30)
+SUMMARY_BUDGET_S   = 10   # /summarise  — Laravel waits 15 s on the report form
+AI_REPLY_BUDGET_S  = 22   # /ai-reply   — Laravel Http::timeout(30)
+
+_deadline = contextvars.ContextVar("gemini_deadline", default=None)
+
+BUSY_MESSAGE = ("Maaf, Sari sedang sibuk melayani banyak pertanyaan. "
+                "Silakan kirim pesan Anda lagi dalam satu menit.")
+
+
+class GeminiBusy(RuntimeError):
+    """Gemini is rate-limited or overloaded and there is no try or time left."""
+
+
+@contextmanager
+def _time_budget(seconds: float):
+    """Retries inside this block stop once `seconds` have passed."""
+    token = _deadline.set(time.monotonic() + seconds)
+    try:
+        yield
+    finally:
+        _deadline.reset(token)
+
+
+def _post_gemini(url: str, payload: dict, timeout: float = 15):
+    """POST to Gemini with the key header and a timeout that fits the time
+    budget. A slow or unreachable Gemini becomes GeminiBusy — before DO7 the
+    chat calls had no timeout, and one reply took 39 s with no retry at all."""
+    deadline = _deadline.get()
+    if deadline is not None:
+        left = deadline - time.monotonic()
+        if left <= 0.5:
+            raise GeminiBusy("no time left for another Gemini call")
+        timeout = min(timeout, left)
+    try:
+        return requests.post(url, headers=GEMINI_HEADERS, json=payload, timeout=timeout)
+    except (requests.Timeout, requests.ConnectionError) as e:
+        raise GeminiBusy(f"Gemini did not answer in time ({type(e).__name__})") from e
 
 
 def _gemini_text(body: dict) -> str:
@@ -37,14 +81,21 @@ def _gemini_text(body: dict) -> str:
     return "".join(p.get("text", "") for p in parts if not p.get("thought"))
 
 
-def _retry_later(r, attempt: int, rate_limit_wait: float | None = None) -> bool:
-    """Wait and return True when this Gemini response is worth retrying."""
+def _retry_later(r, attempt: int, rate_limit_wait: float | None = None, attempts: int = 3) -> bool:
+    """For a retryable Gemini response: wait and return True (try again), or
+    raise GeminiBusy when that was the last try or the time budget would be
+    exceeded. Returns False for any other response (the caller handles it)."""
     if r.status_code not in RETRYABLE_STATUS:
         return False
+    if attempt >= attempts - 1:
+        raise GeminiBusy(f"Gemini HTTP {r.status_code} after {attempts} tries")
     if r.status_code == 429:
-        wait = rate_limit_wait if rate_limit_wait is not None else (attempt + 1) * 10
+        wait = rate_limit_wait if rate_limit_wait is not None else (attempt + 1) * 2
     else:
         wait = (attempt + 1) * 1.5
+    deadline = _deadline.get()
+    if deadline is not None and time.monotonic() + wait > deadline:
+        raise GeminiBusy(f"Gemini HTTP {r.status_code}, no time left to retry")
     print(f"  [GEMINI] HTTP {r.status_code} — retrying in {wait}s")
     time.sleep(wait)
     return True
@@ -107,8 +158,8 @@ def get_embedding(text: str) -> list:
         "content": {"parts": [{"text": text[:2000]}]}
     }
     for attempt in range(3):
-        r = requests.post(EMBED_URL, headers=GEMINI_HEADERS, json=payload)
-        if attempt < 2 and _retry_later(r, attempt):
+        r = _post_gemini(EMBED_URL, payload, timeout=10)
+        if _retry_later(r, attempt):
             continue
         r.raise_for_status()
         return r.json()["embedding"]["values"]
@@ -203,9 +254,14 @@ Kembalikan HANYA pertanyaan yang sudah ditulis ulang, tidak ada penjelasan lain.
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
 
     for attempt in range(3):
-        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload)
-        if _retry_later(r, attempt):
-            continue
+        try:
+            r = _post_gemini(GEMINI_URL, payload, timeout=8)
+            if _retry_later(r, attempt):
+                continue
+        except GeminiBusy:
+            # The rewrite only helps retrieval — carry on with the original
+            print("  [COREF-SKIP] Gemini busy, using the original message")
+            return message
         r.raise_for_status()
         rewritten = _gemini_text(r.json()).strip()
 
@@ -402,13 +458,15 @@ Answer:"""
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
 
     for attempt in range(3):
-        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload)
+        r = _post_gemini(GEMINI_URL, payload, timeout=15)
         if _retry_later(r, attempt):
             continue
         r.raise_for_status()
         return _gemini_text(r.json())
 
-    return "Maaf, sistem sedang sibuk. Silakan coba lagi dalam beberapa detik."
+    # Not reached: the last retryable reply raises GeminiBusy, which
+    # query_knowledge_base turns into BUSY_MESSAGE
+    raise GeminiBusy("Gemini gave no answer")
 
 
 def get_clarification_question(original_question: str, context: str) -> str:
@@ -422,12 +480,12 @@ Return only the question, nothing else."""
 
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
     for attempt in range(3):
-        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload)
+        r = _post_gemini(GEMINI_URL, payload, timeout=15)
         if _retry_later(r, attempt):
             continue
         r.raise_for_status()
         return _gemini_text(r.json()).strip()
-    return None
+    raise GeminiBusy("Gemini gave no clarifying question")   # not reached, see above
 
 
 def summarise_conversation(messages: list, language: str = "id") -> dict:
@@ -479,19 +537,21 @@ Balas dalam format JSON saja: {{"subject": "...", "summary": "..."}}"""
         },
     }
 
-    for attempt in range(3):
-        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload, timeout=15)
-        if _retry_later(r, attempt):
-            continue
-        r.raise_for_status()
-        text = _gemini_text(r.json()).strip()
-        # Strip ``` fences in case the model adds them anyway
-        if text.startswith("```"):
-            text = text.strip("`").removeprefix("json").strip()
-        data = json.loads(text)
-        break
-    else:
-        raise RuntimeError("Gemini rate-limited after 3 retries")
+    # Laravel waits 15 s on the report form, then uses the raw transcript
+    with _time_budget(SUMMARY_BUDGET_S):
+        for attempt in range(3):
+            r = _post_gemini(GEMINI_URL, payload, timeout=15)
+            if _retry_later(r, attempt):
+                continue
+            r.raise_for_status()
+            text = _gemini_text(r.json()).strip()
+            # Strip ``` fences in case the model adds them anyway
+            if text.startswith("```"):
+                text = text.strip("`").removeprefix("json").strip()
+            data = json.loads(text)
+            break
+        else:
+            raise GeminiBusy("Gemini rate-limited after 3 retries")
 
     summary = (data.get("summary") or "").strip()
     if not summary:
@@ -584,19 +644,20 @@ Balas HANYA dalam format JSON ini:
     }
 
     # Short retry budget: Laravel gives up after 30s.
-    for attempt in range(2):
-        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload, timeout=20)
-        if _retry_later(r, attempt, rate_limit_wait=5):
-            continue
-        r.raise_for_status()
-        text = _gemini_text(r.json()).strip()
-        # Strip ``` fences in case the model adds them anyway
-        if text.startswith("```"):
-            text = text.strip("`").removeprefix("json").strip()
-        data = json.loads(text)
-        break
-    else:
-        raise RuntimeError("Gemini rate-limited after 2 retries")
+    with _time_budget(AI_REPLY_BUDGET_S):
+        for attempt in range(2):
+            r = _post_gemini(GEMINI_URL, payload, timeout=20)
+            if _retry_later(r, attempt, rate_limit_wait=5, attempts=2):
+                continue
+            r.raise_for_status()
+            text = _gemini_text(r.json()).strip()
+            # Strip ``` fences in case the model adds them anyway
+            if text.startswith("```"):
+                text = text.strip("`").removeprefix("json").strip()
+            data = json.loads(text)
+            break
+        else:
+            raise GeminiBusy("Gemini rate-limited after 2 retries")
 
     if not data.get("reply_id"):
         raise ValueError("Gemini returned no reply_id")
@@ -631,6 +692,27 @@ def query_knowledge_base(
     attempt: int = 1,
     conversation_history: list = None,
 ):
+    """Sari's reply to one chat message, always within CHAT_BUDGET_S. If
+    Gemini stays rate-limited / overloaded, a polite busy reply comes back at
+    once instead of the request hanging past Laravel's timeout (DO7). Its
+    confidence is None: Laravel's low-confidence streak skips such turns, so
+    a busy moment neither counts towards nor resets the report suggestion."""
+    try:
+        with _time_budget(CHAT_BUDGET_S):
+            return _answer_query(message, attempt, conversation_history)
+    except GeminiBusy as e:
+        print(f"  [BUSY] {e} → busy reply")
+        return {
+            "answer":         BUSY_MESSAGE,
+            "confidence":     None,
+            "suggest_ticket": False,
+            "clarification":  None,
+            "attempt":        attempt,
+            "sources":        [],
+        }
+
+
+def _answer_query(message: str, attempt: int, conversation_history: list):
     # ── 1. Resolve coreference — rewrite query if needed ─────────────────────
     resolved_message = resolve_coreference(message, conversation_history or [])
 

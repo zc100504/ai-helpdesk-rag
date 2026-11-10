@@ -402,10 +402,13 @@ def test_indonesian_query_without_function_words_keeps_full_keyword_weight(knowl
     assert "query_lang=id bm25_weight=1.0" in capsys.readouterr().out
 
 
-def test_answer_after_three_rate_limits_is_a_polite_busy_message(monkeypatch):
-    gemini(monkeypatch, FakeResponse(429), FakeResponse(429), FakeResponse(429))
+def test_answer_after_three_rate_limits_is_a_polite_busy_message(pipeline, monkeypatch):
+    # The answer step gives up (GeminiBusy); the chat turns it into the busy reply
+    monkeypatch.setattr(rag, "generate_answer", lambda q, c: (_ for _ in ()).throw(rag.GeminiBusy("429")))
 
-    assert "sibuk" in rag.generate_answer("Kapan kantor buka?", "konteks")
+    r = rag.query_knowledge_base("Kapan kantor buka?", attempt=1)
+
+    assert "sibuk" in r["answer"]
 
 
 # ── API key handling (DO5) ─────────────────────────────────────────────────
@@ -458,18 +461,126 @@ def test_a_503_from_gemini_is_retried_and_the_villager_gets_an_answer(monkeypatc
     assert waits and max(waits) < 5      # short: Laravel stops waiting after 30 s
 
 
-def test_rate_limit_still_waits_longer_than_an_overload(monkeypatch, waits):
-    gemini(monkeypatch, FakeResponse(429), "Kantor buka jam 8.")
+def test_rate_limit_waits_are_short_and_still_longer_than_an_overload(monkeypatch, waits):
+    # DO7: was 10 + 20 + 30 s, which outlasted Laravel's 30 s timeout
+    gemini(monkeypatch, FakeResponse(429), FakeResponse(429), "Kantor buka jam 8.")
 
     rag.generate_answer("Kapan kantor desa buka?", "konteks")
 
-    assert waits == [10]
+    assert waits == [2, 4]
 
 
 def test_gemini_down_for_every_retry_gives_the_busy_message_not_an_error(monkeypatch, waits):
     gemini(monkeypatch, FakeResponse(503), FakeResponse(503), FakeResponse(503))
+    monkeypatch.setattr(rag, "resolve_coreference", lambda m, h: m)
+    monkeypatch.setattr(rag, "hybrid_retrieve", lambda m: (["dok"], [{}], 0.9))
 
-    assert "sibuk" in rag.generate_answer("Kapan kantor desa buka?", "konteks")
+    r = rag.query_knowledge_base("Kapan kantor desa buka?", attempt=1)
+
+    assert "sibuk" in r["answer"]
+    assert r["suggest_ticket"] is False
+
+
+# ── DO7: a chat reply never outlasts Laravel's 30 s timeout ────────────────
+
+class Clock:
+    """Fake time: sleep() moves monotonic() forward instead of waiting."""
+    def __init__(self):
+        self.now = 1000.0
+        self.slept = []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    c = Clock()
+    monkeypatch.setattr(rag.time, "monotonic", c.monotonic)
+    monkeypatch.setattr(rag.time, "sleep", c.sleep)
+    return c
+
+
+def test_no_wait_after_the_last_try(monkeypatch, clock):
+    gemini(monkeypatch, FakeResponse(429), FakeResponse(429), FakeResponse(429))
+
+    with pytest.raises(rag.GeminiBusy):
+        rag.generate_answer("Kapan kantor desa buka?", "konteks")
+    assert clock.slept == [2, 4]          # not 2, 4 and then another wait
+
+
+def test_a_rate_limited_chat_turn_answers_busy_within_the_budget(monkeypatch, clock):
+    """Every Gemini call rate-limited: the villager gets the busy reply, and
+    the waits stay well inside Laravel's 30 s (before DO7: over 2 minutes)."""
+    monkeypatch.setattr(rag.requests, "post",
+                        lambda url, json=None, timeout=None, headers=None: FakeResponse(429))
+    start = clock.now
+
+    r = rag.query_knowledge_base("Got di depan rumah saya tersumbat", attempt=2,
+                                 conversation_history=[{"role": "user", "content": "Halo"},
+                                                       {"role": "user", "content": "Got di depan rumah saya tersumbat"}])
+
+    assert r["answer"] == rag.BUSY_MESSAGE
+    assert clock.now - start <= rag.CHAT_BUDGET_S < 30
+
+
+def test_a_busy_turn_has_no_confidence_so_it_does_not_count_towards_a_report(pipeline, monkeypatch):
+    monkeypatch.setattr(rag, "generate_answer", lambda q, c: (_ for _ in ()).throw(rag.GeminiBusy("503")))
+
+    r = rag.query_knowledge_base("Kapan kantor buka?", attempt=3)
+
+    assert r["confidence"] is None        # Laravel's streak skips NULL confidence
+    assert r["suggest_ticket"] is False and r["clarification"] is None
+
+
+def test_the_budget_stops_retries_that_would_run_out_of_time(monkeypatch, clock):
+    gemini(monkeypatch, FakeResponse(429), FakeResponse(429), "Kantor buka jam 8.")
+
+    with rag._time_budget(3):             # 2 s fits, then 2 + 4 > 3 s → give up
+        with pytest.raises(rag.GeminiBusy):
+            rag.generate_answer("Kapan kantor desa buka?", "konteks")
+    assert clock.slept == [2]
+
+
+def test_a_slow_gemini_becomes_the_busy_reply_instead_of_hanging(monkeypatch, clock):
+    """Seen in the DO7 burst: one Gemini reply took 39 s with no retry, because
+    the chat calls had no timeout. Every call now has one, taken from what is
+    left of the budget, and a timeout counts as busy."""
+    seen = []
+
+    def slow(url, json=None, timeout=None, headers=None):
+        seen.append(timeout)
+        raise rag.requests.Timeout("read timed out")
+
+    monkeypatch.setattr(rag.requests, "post", slow)
+    monkeypatch.setattr(rag, "resolve_coreference", lambda m, h: m)
+
+    r = rag.query_knowledge_base("Kapan kantor desa buka?", attempt=1)
+
+    assert r["answer"] == rag.BUSY_MESSAGE
+    assert seen and all(t is not None and t <= rag.CHAT_BUDGET_S for t in seen)
+
+
+def test_no_gemini_call_starts_once_the_budget_is_used_up(monkeypatch, clock):
+    calls = []
+    monkeypatch.setattr(rag.requests, "post", lambda *a, **k: calls.append(1))
+
+    with rag._time_budget(5):
+        clock.now += 5
+        with pytest.raises(rag.GeminiBusy):
+            rag.get_embedding("lampu jalan mati")
+    assert calls == []
+
+
+def test_a_busy_rewrite_falls_back_to_the_villagers_own_words(monkeypatch, clock):
+    gemini(monkeypatch, FakeResponse(429), FakeResponse(429), FakeResponse(429))
+    history = [{"role": "user", "content": "Saya mau buat KTP"}]
+
+    assert rag.resolve_coreference("syaratnya?", history) == "syaratnya?"
 
 
 def test_a_real_error_is_not_retried(monkeypatch, waits):
