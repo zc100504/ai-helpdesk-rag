@@ -3,8 +3,8 @@
  FastAPI service: pytest
 ===============================================================================
 
-Latest run      : 2026-11-09 (run 3, after fixing observation P1)
-Result          : PASSED — 151 tests, 0 failed, 0 errors, 0 skipped
+Latest run      : 2026-11-11 (run 7, after fixing DO3 — "not in the documents")
+Result          : PASSED — 197 tests, 0 failed, 0 errors, 0 skipped
 Duration        : 0.65 s inside pytest (about 50 s including importing the
                   ML libraries on startup)
 
@@ -24,6 +24,50 @@ Run history
                                  (+3 tests) and thread-safe loading of the
                                  PIC model / frozen IndoBERT / tokenizer
                                  (+4 tests; 3 failed before the fix)
+ 5    2026-11-10    180       0  DO5 fixed (security): the Gemini API key
+                                 was part of every request URL, so a Gemini
+                                 error printed it into the container log
+                                 (seen on the live VM). Key now sent in the
+                                 x-goog-api-key header (rag_service,
+                                 ingest_service, resolution_service, both
+                                 dataset generators). +22 tests: URLs carry
+                                 no key, calls send the header, an error
+                                 message doesn't contain the key, and a scan
+                                 of all 19 code files for "?key=" / "&key=".
+                                 Also checked against the real API: embedding
+                                 + generate OK with the header; a forced 400
+                                 error text contains no key
+ 6    2026-11-10    187       0  DO4 fixed: a Gemini 503 ("overloaded") made
+                                 /query fail with HTTP 500 (seen on the live
+                                 VM) because only 429 was retried. Now 429
+                                 AND 500/502/503/504 are retried in every
+                                 Gemini call (rag_service._retry_later;
+                                 resolution_service); overload waits are
+                                 1.5 s / 3 s so /query stays inside Laravel's
+                                 30 s; embeddings got a retry too (they had
+                                 none). +7 tests: 503 then answer, 429 still
+                                 waits 10 s, 3× 503 → "sistem sedang sibuk"
+                                 reply (not an error), 400 not retried,
+                                 embedding retry + give-up, resolution
+                                 document retried after a 503
+ 7    2026-11-11    197       0  DO3 fixed: when the documents scored ≥ 0.65
+                                 but didn't hold the answer, Gemini wrote an
+                                 apology that counted as a confident answer
+                                 and reset the report-suggestion streak. Now
+                                 Gemini replies NOT_FOUND only if NOTHING in
+                                 the context helps (partial answers stay
+                                 answers; a greeting/apology alone is not an
+                                 answer); query_knowledge_base treats it as a
+                                 low-confidence turn (clarify, 4th → report)
+                                 and reports confidence 0.64 so Laravel's
+                                 streak keeps counting. +10 tests. Live check
+                                 with real Gemini + knowledge base: 13/13
+                                 answerable demo questions still answered;
+                                 3 stories that never reached the report
+                                 suggestion before now do. The BUMDes-capital
+                                 question correctly becomes a clarification:
+                                 the old answer already said the amount isn't
+                                 in the documents
 
 Environment
 -----------
@@ -49,6 +93,9 @@ Raw outputs
   Run 1: docs/testing/pytest-run-2026-11-09.txt     + junit-2026-11-09.xml
   Run 2: docs/testing/pytest-run-2026-11-09-r2.txt  + junit-2026-11-09-r2.xml
   Run 3: docs/testing/pytest-run-2026-11-09-r3.txt  + junit-2026-11-09-r3.xml
+  Run 5: docs/testing/pytest-run-2026-11-10-r5.txt  + junit-2026-11-10-r5.xml
+  Run 6: docs/testing/pytest-run-2026-11-10-r6.txt  + junit-2026-11-10-r6.xml
+  Run 7: docs/testing/pytest-run-2026-11-11-r7.txt  + junit-2026-11-11-r7.xml
 
 
 -------------------------------------------------------------------------------
@@ -170,7 +217,15 @@ Raw outputs
  4. STILL NOT COVERED
 -------------------------------------------------------------------------------
  - Real Gemini / Supabase / Google Drive behaviour (always faked here) —
-   belongs in system testing on the deployed service
+   belongs in system testing on the deployed service. First checks on the
+   GCP VM (2026-11-10): ai-helpdesk-laravel docs/testing/test-results.txt
+   section 4c (D9 model warm-up ~40 s, D12 /predict 0.34 s, D13 real /query
+   6.1 s, observation DO1: one road-damage text predicted as "Tata Kelola
+   dan Keadilan"). Demo-data testing the same day found three rag issues,
+   recorded there as DO3 (a "not in the context" answer scores above 0.65
+   and resets the report-suggestion streak — FIXED in run 7), DO4 (Gemini 503 not retried →
+   /query 500 — FIXED in run 6) and DO5 (Gemini key in the request URL ends up in error
+   logs — FIXED in run 5, key rotation by the student still to do)
  - ingest_service, drive_service and db_service internals (file parsing,
    chunking, Drive API calls, SQL)
  - Model quality (F1 scores) — measured by the evaluate/ scripts

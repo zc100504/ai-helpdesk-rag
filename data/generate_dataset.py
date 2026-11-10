@@ -17,7 +17,7 @@ GEMINI_KEY = os.getenv('GEMINI_API_KEY')
 GEMINI_URL = (
     "https://generativelanguage.googleapis.com"
     "/v1beta/models/gemini-3.5-flash-lite"
-    ":generateContent?key=" + GEMINI_KEY
+    ":generateContent"
 )
 
 # ── Category config ──────────────────────
@@ -523,6 +523,7 @@ def call_gemini(prompt: str,
         try:
             resp = requests.post(
                 GEMINI_URL,
+                headers={"x-goog-api-key": GEMINI_KEY},  # never in the URL (logs)
                 json={
                     "contents": [{
                         "parts": [{"text": prompt}]

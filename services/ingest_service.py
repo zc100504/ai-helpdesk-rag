@@ -19,7 +19,9 @@ GEMINI_KEY  = os.getenv("GEMINI_API_KEY")
 # KB_PATH kept for backward compatibility
 # Documents now sourced from Google Drive
 KB_PATH     = "data/kb_documents"
-EMBED_URL   = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2-preview:embedContent?key={GEMINI_KEY}"
+# Key in a header, not the URL (URLs end up in error messages / logs — DO5)
+GEMINI_HEADERS = {"x-goog-api-key": GEMINI_KEY or ""}
+EMBED_URL   = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2-preview:embedContent"
 # Poppler (pdf2image, for scanned PDFs): on Windows it lives in a folder next to
 # the project; on Linux (Docker / AWS) poppler-utils is on PATH, so None.
 POPPLER_PATH = os.getenv("POPPLER_PATH") or (
@@ -50,7 +52,7 @@ def get_embedding(text: str) -> list:
         "model": "models/gemini-embedding-2-preview",
         "content": {"parts": [{"text": text[:2000]}]}
     }
-    r = requests.post(EMBED_URL, json=payload)
+    r = requests.post(EMBED_URL, headers=GEMINI_HEADERS, json=payload)
     r.raise_for_status()
     return r.json()["embedding"]["values"]
 
@@ -256,10 +258,11 @@ the document above."""
         gemini_url = (
             f"https://generativelanguage.googleapis.com"
             f"/v1beta/models/gemini-3.5-flash-lite"
-            f":generateContent?key={GEMINI_KEY}"
+            f":generateContent"
         )
         response = requests.post(
             gemini_url,
+            headers=GEMINI_HEADERS,
             json={
                 "contents": [{
                     "parts": [{"text": prompt}]

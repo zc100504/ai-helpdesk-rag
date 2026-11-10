@@ -16,8 +16,31 @@ RRF_K       = 60    # RRF constant — 60 is the standard value
 RETRIEVE_N  = 10    # candidates fetched from each retriever before RRF fusion
 FINAL_N     = 3     # top chunks passed to the LLM after fusion
 
-EMBED_URL  = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2-preview:embedContent?key={GEMINI_KEY}"
-GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={GEMINI_KEY}"
+# The API key travels in a header, never in the URL: request URLs end up in
+# exception messages and container logs (a Gemini 503 printed the key —
+# test-results DO5, 2026-11-10). Every Gemini call passes GEMINI_HEADERS.
+GEMINI_HEADERS = {"x-goog-api-key": GEMINI_KEY or ""}
+EMBED_URL  = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2-preview:embedContent"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+
+# Gemini answers 429 when rate-limited and 500/502/503/504 when it is briefly
+# overloaded (a 503 reached a villager on the live VM — test-results DO4).
+# Both are worth another try. Overload waits are short: Laravel gives up on
+# /query after 30 s.
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+
+
+def _retry_later(r, attempt: int, rate_limit_wait: float | None = None) -> bool:
+    """Wait and return True when this Gemini response is worth retrying."""
+    if r.status_code not in RETRYABLE_STATUS:
+        return False
+    if r.status_code == 429:
+        wait = rate_limit_wait if rate_limit_wait is not None else (attempt + 1) * 10
+    else:
+        wait = (attempt + 1) * 1.5
+    print(f"  [GEMINI] HTTP {r.status_code} — retrying in {wait}s")
+    time.sleep(wait)
+    return True
 
 # ── Coreference skip heuristic ────────────────────────────────────────────────
 # If none of these signals are present AND the message is long enough, skip the
@@ -76,9 +99,12 @@ def get_embedding(text: str) -> list:
         "model": "models/gemini-embedding-2-preview",
         "content": {"parts": [{"text": text[:2000]}]}
     }
-    r = requests.post(EMBED_URL, json=payload)
-    r.raise_for_status()
-    return r.json()["embedding"]["values"]
+    for attempt in range(3):
+        r = requests.post(EMBED_URL, headers=GEMINI_HEADERS, json=payload)
+        if attempt < 2 and _retry_later(r, attempt):
+            continue
+        r.raise_for_status()
+        return r.json()["embedding"]["values"]
 
 
 # ── Coreference resolution ────────────────────────────────────────────────────
@@ -149,9 +175,8 @@ Kembalikan HANYA pertanyaan yang sudah ditulis ulang, tidak ada penjelasan lain.
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
 
     for attempt in range(3):
-        r = requests.post(GEMINI_URL, json=payload)
-        if r.status_code == 429:
-            time.sleep((attempt + 1) * 10)
+        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload)
+        if _retry_later(r, attempt):
             continue
         r.raise_for_status()
         rewritten = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
@@ -292,7 +317,22 @@ def hybrid_retrieve(message: str):
 
 # ── Generation ────────────────────────────────────────────────────────────────
 
+# Gemini's reply when the retrieved documents don't hold the answer. Before
+# DO3 (2026-11-10) it wrote an apology instead ("Maaf, informasi … tidak
+# terdapat dalam konteks"); that counted as a confident answer, reset the
+# low-confidence streak, and the villager was never offered a report.
+NOT_FOUND = "NOT_FOUND"
+# Confidence reported for such a turn: just under THRESHOLD, so Laravel's
+# streak (ChatController counts assistant messages < 0.65) keeps counting.
+NOT_FOUND_CONFIDENCE = round(THRESHOLD - 0.01, 4)
+
+
+def _is_not_found(answer) -> bool:
+    return isinstance(answer, str) and NOT_FOUND in answer.upper()
+
+
 def generate_answer(question: str, context: str) -> str:
+    """Sari's answer from the context, or NOT_FOUND when the context lacks it."""
     query_lang = _detect_language(question)
     lang_instruction = (
         "You MUST respond in English only. "
@@ -309,7 +349,10 @@ def generate_answer(question: str, context: str) -> str:
 
 You are a helpful assistant for Desa Punggul village helpdesk.
 Answer the question based only on the context below.
-If the context does not contain enough information, say so clearly.
+If the context contains ANY information that helps answer the question, answer with it, even if
+it is only part of the answer, and say clearly what is missing.
+Only if nothing in the context helps answer the question, reply with exactly {NOT_FOUND} and
+nothing else — never reply with only a greeting, an introduction of yourself or an apology.
 When listing multiple items or steps, always format them as:
 
 1. [item]
@@ -327,11 +370,8 @@ Answer:"""
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
 
     for attempt in range(3):
-        r = requests.post(GEMINI_URL, json=payload)
-        if r.status_code == 429:
-            wait = (attempt + 1) * 10
-            print(f"Rate limited, waiting {wait}s...")
-            time.sleep(wait)
+        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload)
+        if _retry_later(r, attempt):
             continue
         r.raise_for_status()
         return r.json()["candidates"][0]["content"]["parts"][0]["text"]
@@ -350,9 +390,8 @@ Return only the question, nothing else."""
 
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
     for attempt in range(3):
-        r = requests.post(GEMINI_URL, json=payload)
-        if r.status_code == 429:
-            time.sleep((attempt + 1) * 10)
+        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload)
+        if _retry_later(r, attempt):
             continue
         r.raise_for_status()
         return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
@@ -409,9 +448,8 @@ Balas dalam format JSON saja: {{"subject": "...", "summary": "..."}}"""
     }
 
     for attempt in range(3):
-        r = requests.post(GEMINI_URL, json=payload, timeout=15)
-        if r.status_code == 429:
-            time.sleep((attempt + 1) * 10)
+        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload, timeout=15)
+        if _retry_later(r, attempt):
             continue
         r.raise_for_status()
         text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
@@ -515,9 +553,8 @@ Balas HANYA dalam format JSON ini:
 
     # Short retry budget: Laravel gives up after 30s.
     for attempt in range(2):
-        r = requests.post(GEMINI_URL, json=payload, timeout=20)
-        if r.status_code == 429:
-            time.sleep(5)
+        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload, timeout=20)
+        if _retry_later(r, attempt, rate_limit_wait=5):
             continue
         r.raise_for_status()
         text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
@@ -573,7 +610,18 @@ def query_knowledge_base(
     # ── 3. Route based on confidence + attempt ────────────────────────────────
     # All response dicts use the original `message` so the user sees their
     # own wording, not the internally-rewritten version.
-    if confidence < THRESHOLD and attempt <= 3:
+    low = confidence < THRESHOLD
+    answer = None
+    if not low:
+        answer = generate_answer(message, context)
+        if _is_not_found(answer):
+            # The documents looked relevant but don't hold the answer:
+            # handle it like a low-confidence turn (DO3)
+            print(f"  [ANSWER] not in the documents (retrieval {confidence}) → clarify / suggest report")
+            confidence = min(confidence, NOT_FOUND_CONFIDENCE)
+            low = True
+
+    if low and attempt <= 3:
         clarification = get_clarification_question(message, context)
         return {
             "answer":         None,
@@ -584,7 +632,7 @@ def query_knowledge_base(
             "sources":        []
         }
 
-    if confidence < THRESHOLD and attempt > 3:
+    if low:   # 4th low-confidence turn in a row
         return {
             "answer":         "Maaf, saya tidak dapat menemukan jawaban yang tepat. Silakan ajukan tiket untuk bantuan lebih lanjut.",
             "confidence":     confidence,
@@ -594,7 +642,6 @@ def query_knowledge_base(
             "sources":        list(set(m.get("file_name", "unknown") for m in metas))
         }
 
-    answer = generate_answer(message, context)
     return {
         "answer":         answer,
         "confidence":     confidence,

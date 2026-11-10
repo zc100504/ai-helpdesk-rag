@@ -37,9 +37,13 @@ class Gemini:
         self.replies = list(replies)
         self.prompts = []
         self.payloads = []
+        self.urls = []
+        self.headers = []
 
-    def __call__(self, url, json=None, timeout=None):
+    def __call__(self, url, json=None, timeout=None, headers=None):
         assert self.replies, "unexpected Gemini call"
+        self.urls.append(url)
+        self.headers.append(headers)
         self.payloads.append(json)
         self.prompts.append(json["contents"][0]["parts"][0]["text"])
         reply = self.replies.pop(0)
@@ -213,12 +217,12 @@ def test_empty_knowledge_base_gives_an_empty_index(monkeypatch):
 @pytest.fixture
 def pipeline(monkeypatch):
     """Retrieval returns state['confidence']; Gemini answer/clarification stubbed."""
-    state = {"confidence": 0.9, "answered": [], "clarified": []}
+    state = {"confidence": 0.9, "answered": [], "clarified": [], "answer": "Jawaban Sari"}
     monkeypatch.setattr(rag, "resolve_coreference", lambda m, h: m)
     monkeypatch.setattr(rag, "hybrid_retrieve", lambda m: (
         ["dok 1", "dok 2"], [{"file_name": "a.pdf"}, {"file_name": "a.pdf"}, {}], state["confidence"]))
     monkeypatch.setattr(rag, "generate_answer",
-                        lambda q, c: state["answered"].append((q, c)) or "Jawaban Sari")
+                        lambda q, c: state["answered"].append((q, c)) or state["answer"])
     monkeypatch.setattr(rag, "get_clarification_question",
                         lambda q, c: state["clarified"].append(q) or "Maksudnya surat apa?")
     return state
@@ -262,6 +266,58 @@ def test_fourth_low_confidence_attempt_suggests_a_report(pipeline):
     assert "tiket" in r["answer"]
     assert r["clarification"] is None
     assert pipeline["clarified"] == [] and pipeline["answered"] == []
+
+
+# DO3: documents that look relevant (score ≥ 0.65) but don't hold the answer.
+# Sari used to "answer" with an apology, which reset the low-confidence
+# streak — the villager never got the report suggestion.
+
+@pytest.mark.parametrize("attempt", [1, 2, 3])
+def test_answer_not_in_the_documents_asks_a_clarifying_question(pipeline, attempt):
+    pipeline["confidence"], pipeline["answer"] = 0.66, "NOT_FOUND"
+
+    r = rag.query_knowledge_base("Got di depan rumah saya tersumbat", attempt=attempt)
+
+    assert r["answer"] is None
+    assert r["clarification"] == "Maksudnya surat apa?"
+    assert r["suggest_ticket"] is False
+    assert r["confidence"] < rag.THRESHOLD     # Laravel keeps counting the streak
+
+
+def test_answer_not_in_the_documents_on_the_fourth_turn_suggests_a_report(pipeline):
+    pipeline["confidence"], pipeline["answer"] = 0.66, "NOT_FOUND"
+
+    r = rag.query_knowledge_base("Iya, mohon segera dicek petugas.", attempt=4)
+
+    assert r["suggest_ticket"] is True
+    assert "tiket" in r["answer"]
+    assert r["confidence"] < rag.THRESHOLD
+
+
+@pytest.mark.parametrize("reply", ["NOT_FOUND", "NOT_FOUND.", "  not_found\n", "`NOT_FOUND`"])
+def test_the_not_found_marker_is_recognised_in_any_form(pipeline, reply):
+    pipeline["answer"] = reply
+
+    assert rag.query_knowledge_base("Got tersumbat", attempt=1)["clarification"] is not None
+
+
+def test_a_real_answer_is_still_returned_unchanged(pipeline):
+    pipeline["confidence"] = 0.66
+
+    r = rag.query_knowledge_base("Jam buka kantor?", attempt=1)
+
+    assert r["answer"] == "Jawaban Sari"
+    assert r["confidence"] == 0.66
+    assert pipeline["clarified"] == []
+
+
+def test_the_answer_prompt_asks_for_the_not_found_marker(monkeypatch):
+    fake = gemini(monkeypatch, "Kantor buka jam 8.")
+
+    rag.generate_answer("Kapan kantor desa buka?", "konteks")
+
+    assert "reply with exactly NOT_FOUND" in fake.prompts[0]
+    assert "even if\nit is only part of the answer" in fake.prompts[0]   # partial answers stay answers
 
 
 def test_villager_sees_their_own_wording_not_the_rewrite(pipeline, monkeypatch):
@@ -313,6 +369,95 @@ def test_answer_after_three_rate_limits_is_a_polite_busy_message(monkeypatch):
     gemini(monkeypatch, FakeResponse(429), FakeResponse(429), FakeResponse(429))
 
     assert "sibuk" in rag.generate_answer("Kapan kantor buka?", "konteks")
+
+
+# ── API key handling (DO5) ─────────────────────────────────────────────────
+
+def test_gemini_urls_carry_no_api_key():
+    """The key must not be in a URL: URLs end up in error messages and logs."""
+    for url in (rag.GEMINI_URL, rag.EMBED_URL):
+        assert "key=" not in url
+        assert url.startswith("https://generativelanguage.googleapis.com/")
+
+
+def test_gemini_calls_send_the_key_in_a_header(monkeypatch):
+    monkeypatch.setattr(rag, "GEMINI_HEADERS", {"x-goog-api-key": "test-secret-key"})
+    fake = gemini(monkeypatch, "Kantor buka jam 8.")
+
+    rag.generate_answer("Kapan kantor desa buka?", "konteks")
+
+    assert fake.headers[0] == {"x-goog-api-key": "test-secret-key"}
+    assert "test-secret-key" not in fake.urls[0]
+
+
+def test_a_gemini_error_message_does_not_contain_the_key(monkeypatch):
+    """Reproduces DO5: a failing Gemini call used to print the URL with the key."""
+    monkeypatch.setattr(rag, "GEMINI_HEADERS", {"x-goog-api-key": "test-secret-key"})
+
+    def failing_post(url, json=None, timeout=None, headers=None):
+        raise RuntimeError(f"503 Server Error: Service Unavailable for url: {url}")
+
+    monkeypatch.setattr(rag.requests, "post", failing_post)
+    with pytest.raises(RuntimeError) as err:
+        rag.get_embedding("lampu jalan mati")
+    assert "test-secret-key" not in str(err.value)
+
+
+# ── Gemini briefly overloaded (DO4) ────────────────────────────────────────
+
+@pytest.fixture
+def waits(monkeypatch):
+    """Records every retry wait instead of sleeping."""
+    seen = []
+    monkeypatch.setattr(rag.time, "sleep", seen.append)
+    return seen
+
+
+def test_a_503_from_gemini_is_retried_and_the_villager_gets_an_answer(monkeypatch, waits):
+    fake = gemini(monkeypatch, FakeResponse(503), "Kantor buka jam 8.")
+
+    assert rag.generate_answer("Kapan kantor desa buka?", "konteks") == "Kantor buka jam 8."
+    assert len(fake.prompts) == 2
+    assert waits and max(waits) < 5      # short: Laravel stops waiting after 30 s
+
+
+def test_rate_limit_still_waits_longer_than_an_overload(monkeypatch, waits):
+    gemini(monkeypatch, FakeResponse(429), "Kantor buka jam 8.")
+
+    rag.generate_answer("Kapan kantor desa buka?", "konteks")
+
+    assert waits == [10]
+
+
+def test_gemini_down_for_every_retry_gives_the_busy_message_not_an_error(monkeypatch, waits):
+    gemini(monkeypatch, FakeResponse(503), FakeResponse(503), FakeResponse(503))
+
+    assert "sibuk" in rag.generate_answer("Kapan kantor desa buka?", "konteks")
+
+
+def test_a_real_error_is_not_retried(monkeypatch, waits):
+    fake = gemini(monkeypatch, FakeResponse(400))
+
+    with pytest.raises(RuntimeError):
+        rag.generate_answer("Kapan kantor desa buka?", "konteks")
+    assert len(fake.prompts) == 1 and waits == []
+
+
+def test_embedding_retries_an_overload(monkeypatch, waits):
+    replies = [FakeResponse(503), FakeResponse(body={"embedding": {"values": [0.1, 0.2]}})]
+    monkeypatch.setattr(rag.requests, "post", lambda url, json=None, timeout=None, headers=None: replies.pop(0))
+
+    assert rag.get_embedding("lampu jalan mati") == [0.1, 0.2]
+    assert len(waits) == 1
+
+
+def test_embedding_gives_up_after_three_overloads(monkeypatch, waits):
+    replies = [FakeResponse(503)] * 3
+    monkeypatch.setattr(rag.requests, "post", lambda url, json=None, timeout=None, headers=None: replies.pop(0))
+
+    with pytest.raises(RuntimeError):
+        rag.get_embedding("lampu jalan mati")
+    assert len(waits) == 2               # no pointless wait after the last try
 
 
 # ── Ticket summary (/summarise) ────────────────────────────────────────────

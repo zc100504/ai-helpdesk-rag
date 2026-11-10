@@ -27,7 +27,7 @@ GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_URL = (
     "https://generativelanguage.googleapis.com"
     "/v1beta/models/gemini-3.5-flash-lite"
-    ":generateContent?key=" + GEMINI_KEY
+    ":generateContent"
 )
 
 OUTPUT_PATH = Path("data/priority_training_data.csv")
@@ -291,7 +291,8 @@ def generate_priority_batch(
     for attempt in range(3):
         try:
             r = requests.post(
-                GEMINI_URL, json=payload, timeout=30)
+                GEMINI_URL, headers={"x-goog-api-key": GEMINI_KEY},  # not in the URL (logs)
+                json=payload, timeout=30)
 
             if r.status_code == 429:
                 wait = 60 * (attempt + 1)

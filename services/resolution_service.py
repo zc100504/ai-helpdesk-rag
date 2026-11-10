@@ -18,7 +18,7 @@ from pathlib import Path
 
 import requests
 
-from services.rag_service import GEMINI_URL, invalidate_bm25_index
+from services.rag_service import GEMINI_HEADERS, GEMINI_URL, invalidate_bm25_index
 from services.db_service import delete_chunks_by_source
 from services.ingest_service import ingest_single_markdown
 from services import drive_service
@@ -129,8 +129,10 @@ Balas HANYA dengan dokumen Markdown, tanpa pembuka atau penutup."""
     }
 
     for attempt in range(3):
-        r = requests.post(GEMINI_URL, json=payload, timeout=30)
-        if r.status_code == 429:
+        r = requests.post(GEMINI_URL, headers=GEMINI_HEADERS, json=payload, timeout=30)
+        # 429 = rate-limited, 5xx = Gemini briefly overloaded (DO4): retry both.
+        # Runs after the PIC's response, so longer waits are fine here.
+        if r.status_code in (429, 500, 502, 503, 504):
             time.sleep((attempt + 1) * 10)
             continue
         r.raise_for_status()

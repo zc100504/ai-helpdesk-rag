@@ -42,7 +42,7 @@ def world(monkeypatch, tmp_path):
     w = {"prompts": [], "replies": ["# Resolusi: Lampu jalan mati\n\n## Solusi\nLampu diganti."],
          "drive": False, "deleted": [], "ingested": [], "uploads": [], "folders": []}
 
-    def post(url, json=None, timeout=None):
+    def post(url, json=None, timeout=None, headers=None):
         w["prompts"].append(json["contents"][0]["parts"][0]["text"])
         reply = w["replies"].pop(0)
         return reply if isinstance(reply, FakeResponse) else FakeResponse(text=reply)
@@ -125,6 +125,14 @@ def test_rate_limited_three_times_is_an_error(world):
 
     with pytest.raises(RuntimeError):
         rs.generate_resolution_document(TICKET)
+
+
+def test_a_brief_gemini_overload_is_retried(world):
+    """DO4: a 503 from Gemini used to fail the resolution document at once."""
+    world["replies"] = [FakeResponse(503), "# Resolusi: Lampu jalan mati\n\nLampu diganti."]
+
+    assert rs.generate_resolution_document(TICKET).startswith("# Resolusi: Lampu jalan mati")
+    assert len(world["prompts"]) == 2
 
 
 # ── Whole flow (process_resolution) ────────────────────────────────────────
