@@ -23,7 +23,26 @@ FINAL_N     = 3     # top chunks passed to the LLM after fusion
 # test-results DO5, 2026-11-10). Every Gemini call passes GEMINI_HEADERS.
 GEMINI_HEADERS = {"x-goog-api-key": GEMINI_KEY or ""}
 EMBED_URL  = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2-preview:embedContent"
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+# The model that writes Sari's answers, clarifications, summaries and replies.
+# A setting, because each Gemini model has its OWN free daily quota (500/day
+# for flash-lite — DO8): if one runs out, GEMINI_MODEL=gemini-3.5-flash in
+# the .env + a restart switches models. Never change the EMBEDDING model
+# above: the stored knowledge-base vectors were made with it.
+GEMINI_MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+# Optional thinking level for GEMINI_MODEL ("minimal", "low", …). Off unless
+# set. Bigger models think before answering by default: gemini-3.5-flash took
+# 10–22 s per chat reply (over the time budget) and ~1.4 s with "minimal"
+# (2026-11-11). Only set it for a model known to accept thinkingConfig.
+GEMINI_THINKING = (os.getenv("GEMINI_THINKING") or "").strip()
+
+
+def _with_thinking(payload: dict) -> dict:
+    """The payload with GEMINI_THINKING added (a copy), or unchanged when off."""
+    if not GEMINI_THINKING:
+        return payload
+    config = {**payload.get("generationConfig", {}), "thinkingConfig": {"thinkingLevel": GEMINI_THINKING}}
+    return {**payload, "generationConfig": config}
 
 # Gemini answers 429 when rate-limited and 500/502/503/504 when it is briefly
 # overloaded (a 503 reached a villager on the live VM — test-results DO4).
@@ -68,6 +87,8 @@ def _post_gemini(url: str, payload: dict, timeout: float = 15):
         if left <= 0.5:
             raise GeminiBusy("no time left for another Gemini call")
         timeout = min(timeout, left)
+    if url == GEMINI_URL:          # answer model only, never the embedding model
+        payload = _with_thinking(payload)
     try:
         return requests.post(url, headers=GEMINI_HEADERS, json=payload, timeout=timeout)
     except (requests.Timeout, requests.ConnectionError) as e:

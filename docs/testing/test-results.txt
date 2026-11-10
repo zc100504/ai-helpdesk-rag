@@ -3,8 +3,8 @@
  FastAPI service: pytest
 ===============================================================================
 
-Latest run      : 2026-11-11 (run 9, after fixing DO7 — chat hanging on rate limits)
-Result          : PASSED — 208 tests, 0 failed, 0 errors, 0 skipped
+Latest run      : 2026-11-11 (run 10, Gemini model + thinking as settings)
+Result          : PASSED — 211 tests, 0 failed, 0 errors, 0 skipped
 Duration        : 0.65 s inside pytest (about 50 s including importing the
                   ML libraries on startup)
 
@@ -103,6 +103,21 @@ Run history
                                  39.5 s before the timeouts, 13.2 s after;
                                  the key's per-minute quota recovered within
                                  a minute (not the daily one)
+ 10   2026-11-11    211       0  DO8 follow-up: each Gemini model has its own
+                                 free daily quota, so the answer model is now
+                                 a setting (GEMINI_MODEL, default
+                                 gemini-3.5-flash-lite; the EMBEDDING model
+                                 stays fixed — stored vectors depend on it)
+                                 plus optional GEMINI_THINKING (thinkingLevel,
+                                 off by default, answer model only). +3 tests.
+                                 Real checks: gemini-3.5-flash answered well
+                                 but slowly (10–22 s; ~1.4 s with thinking
+                                 "minimal") and its free tier is only 20
+                                 requests/DAY — not usable. gemini-3.1-flash-
+                                 lite: 4/4 demo questions answered, demo
+                                 story reached the report suggestion, 4–9 s
+                                 per reply → the fallback while flash-lite's
+                                 daily quota is used up
 
 Environment
 -----------
@@ -133,6 +148,7 @@ Raw outputs
   Run 7: docs/testing/pytest-run-2026-11-11-r7.txt  + junit-2026-11-11-r7.xml
   Run 8: docs/testing/pytest-run-2026-11-11-r8.txt  + junit-2026-11-11-r8.xml
   Run 9: docs/testing/pytest-run-2026-11-11-r9.txt  + junit-2026-11-11-r9.xml
+  Run 10: docs/testing/pytest-run-2026-11-11-r10.txt + junit-2026-11-11-r10.xml
 
 
 -------------------------------------------------------------------------------

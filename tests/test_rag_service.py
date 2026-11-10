@@ -413,6 +413,55 @@ def test_answer_after_three_rate_limits_is_a_polite_busy_message(pipeline, monke
 
 # ── API key handling (DO5) ─────────────────────────────────────────────────
 
+def test_the_answer_model_is_a_setting_and_the_embedding_model_is_not(monkeypatch):
+    """DO8: each Gemini model has its own free daily quota, so the answer model
+    can be switched with GEMINI_MODEL. The embedding model must stay fixed —
+    the stored knowledge-base vectors were made with it."""
+    def load(env):
+        for k, v in env.items():
+            monkeypatch.setenv(k, v) if v is not None else monkeypatch.delenv(k, raising=False)
+        spec = importlib.util.spec_from_file_location(
+            "rag_model_check", Path(__file__).resolve().parent.parent / "services" / "rag_service.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    default = load({"GEMINI_MODEL": None})
+    assert "/models/gemini-3.5-flash-lite:generateContent" in default.GEMINI_URL
+
+    switched = load({"GEMINI_MODEL": "gemini-3.5-flash"})
+    assert "/models/gemini-3.5-flash:generateContent" in switched.GEMINI_URL
+    assert switched.EMBED_URL == default.EMBED_URL
+    assert "gemini-embedding-2-preview" in switched.EMBED_URL
+
+
+def test_thinking_is_off_by_default_and_only_sent_to_the_answer_model(monkeypatch):
+    sent = []
+    monkeypatch.setattr(rag.requests, "post", lambda url, json=None, timeout=None, headers=None:
+                        sent.append((url, json)) or FakeResponse(text="ok", body={
+                            "candidates": [{"content": {"parts": [{"text": "ok"}]}}],
+                            "embedding": {"values": [0.1]}}))
+
+    monkeypatch.setattr(rag, "GEMINI_THINKING", "")
+    rag.generate_answer("Kapan kantor buka?", "konteks")
+    assert "thinkingConfig" not in sent[-1][1].get("generationConfig", {})
+
+    monkeypatch.setattr(rag, "GEMINI_THINKING", "minimal")
+    rag.generate_answer("Kapan kantor buka?", "konteks")
+    assert sent[-1][1]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "minimal"}
+
+    rag.get_embedding("lampu jalan mati")                      # embedding call: never
+    assert "generationConfig" not in sent[-1][1]
+
+
+def test_thinking_keeps_the_existing_generation_settings(monkeypatch):
+    monkeypatch.setattr(rag, "GEMINI_THINKING", "minimal")
+    out = rag._with_thinking({"contents": [], "generationConfig": {"temperature": 0.3,
+                                                                    "responseMimeType": "application/json"}})
+    assert out["generationConfig"] == {"temperature": 0.3, "responseMimeType": "application/json",
+                                       "thinkingConfig": {"thinkingLevel": "minimal"}}
+
+
 def test_gemini_urls_carry_no_api_key():
     """The key must not be in a URL: URLs end up in error messages and logs."""
     for url in (rag.GEMINI_URL, rag.EMBED_URL):

@@ -257,8 +257,8 @@ the document above."""
     try:
         gemini_url = (
             f"https://generativelanguage.googleapis.com"
-            f"/v1beta/models/gemini-3.5-flash-lite"
-            f":generateContent"
+            f"/v1beta/models/{os.getenv('GEMINI_MODEL') or 'gemini-3.5-flash-lite'}"
+            f":generateContent"   # same GEMINI_MODEL setting as rag_service
         )
         response = requests.post(
             gemini_url,
