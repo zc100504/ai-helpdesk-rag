@@ -1,0 +1,1069 @@
+[
+  {
+    "model": "Category \u2014 fine-tuned IndoBERT (ft_run1_lr2e5, 9 classes)",
+    "test_rows": 1802,
+    "accuracy": 0.7857935627081021,
+    "weighted_f1": 0.783190449317282,
+    "macro_f1": 0.7831098950994178,
+    "stored_weighted_f1": 0.783190449317282,
+    "per_class": {
+      "Air Bersih dan Sanitasi": {
+        "precision": 0.8789237668161435,
+        "recall": 0.98,
+        "f1-score": 0.9267139479905437,
+        "support": 200.0
+      },
+      "Ekonomi dan Koperasi": {
+        "precision": 0.7252747252747253,
+        "recall": 0.66,
+        "f1-score": 0.6910994764397905,
+        "support": 200.0
+      },
+      "Energi dan Penerangan": {
+        "precision": 0.9802955665024631,
+        "recall": 0.995,
+        "f1-score": 0.9875930521091811,
+        "support": 200.0
+      },
+      "Infrastruktur dan Pemukiman Desa": {
+        "precision": 0.5454545454545454,
+        "recall": 0.66,
+        "f1-score": 0.5972850678733032,
+        "support": 200.0
+      },
+      "Kelembagaan Desa": {
+        "precision": 0.7982456140350878,
+        "recall": 0.455,
+        "f1-score": 0.5796178343949044,
+        "support": 200.0
+      },
+      "Kesehatan dan Kesejahteraan": {
+        "precision": 0.8454106280193237,
+        "recall": 0.8706467661691543,
+        "f1-score": 0.8578431372549019,
+        "support": 201.0
+      },
+      "Lingkungan Hidup": {
+        "precision": 0.8666666666666667,
+        "recall": 0.8407960199004975,
+        "f1-score": 0.8535353535353535,
+        "support": 201.0
+      },
+      "Pendidikan dan Pemberdayaan": {
+        "precision": 0.9242424242424242,
+        "recall": 0.915,
+        "f1-score": 0.9195979899497487,
+        "support": 200.0
+      },
+      "Tata Kelola dan Keadilan": {
+        "precision": 0.5840336134453782,
+        "recall": 0.695,
+        "f1-score": 0.634703196347032,
+        "support": 200.0
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Air Bersih dan Sanitasi",
+        "Ekonomi dan Koperasi",
+        "Energi dan Penerangan",
+        "Infrastruktur dan Pemukiman Desa",
+        "Kelembagaan Desa",
+        "Kesehatan dan Kesejahteraan",
+        "Lingkungan Hidup",
+        "Pendidikan dan Pemberdayaan",
+        "Tata Kelola dan Keadilan"
+      ],
+      "rows_true_cols_pred": [
+        [
+          196,
+          0,
+          0,
+          3,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          132,
+          0,
+          18,
+          15,
+          8,
+          0,
+          3,
+          23
+        ],
+        [
+          0,
+          0,
+          199,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          6,
+          5,
+          1,
+          132,
+          3,
+          7,
+          19,
+          2,
+          25
+        ],
+        [
+          1,
+          31,
+          1,
+          31,
+          91,
+          5,
+          1,
+          4,
+          35
+        ],
+        [
+          4,
+          3,
+          1,
+          7,
+          0,
+          175,
+          0,
+          3,
+          8
+        ],
+        [
+          11,
+          2,
+          1,
+          14,
+          0,
+          1,
+          169,
+          0,
+          3
+        ],
+        [
+          1,
+          3,
+          0,
+          3,
+          0,
+          4,
+          1,
+          183,
+          5
+        ],
+        [
+          3,
+          6,
+          0,
+          34,
+          5,
+          7,
+          3,
+          3,
+          139
+        ]
+      ]
+    },
+    "split_reproduced": true
+  },
+  {
+    "model": "Priority \u2014 fine-tuned IndoBERT (pri_run1_lr2e5_b8, 4 classes)",
+    "test_rows": 1802,
+    "accuracy": 0.681465038845727,
+    "weighted_f1": 0.6818972507491745,
+    "macro_f1": 0.6933755129334596,
+    "stored_weighted_f1": 0.6818972507491745,
+    "per_class": {
+      "darurat": {
+        "precision": 0.9100817438692098,
+        "recall": 0.8882978723404256,
+        "f1-score": 0.8990578734858681,
+        "support": 376.0
+      },
+      "rendah": {
+        "precision": 0.7721518987341772,
+        "recall": 0.7721518987341772,
+        "f1-score": 0.7721518987341772,
+        "support": 474.0
+      },
+      "sedang": {
+        "precision": 0.5033557046979866,
+        "recall": 0.6263048016701461,
+        "f1-score": 0.5581395348837209,
+        "support": 479.0
+      },
+      "tinggi": {
+        "precision": 0.6246575342465753,
+        "recall": 0.4820295983086681,
+        "f1-score": 0.5441527446300716,
+        "support": 473.0
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "darurat",
+        "rendah",
+        "sedang",
+        "tinggi"
+      ],
+      "rows_true_cols_pred": [
+        [
+          334,
+          0,
+          6,
+          36
+        ],
+        [
+          1,
+          366,
+          97,
+          10
+        ],
+        [
+          2,
+          86,
+          300,
+          91
+        ],
+        [
+          30,
+          22,
+          193,
+          228
+        ]
+      ]
+    },
+    "split_reproduced": true
+  },
+  {
+    "model": "PIC \u2014 frozen IndoBERT + LinearSVC (production)",
+    "test_rows": 1802,
+    "accuracy": 0.8129855715871254,
+    "weighted_f1": 0.8023887029621185,
+    "macro_f1": 0.735980546051691,
+    "stored_weighted_f1": 0.8023887029621185,
+    "per_class": {
+      "Kasi Kesejahteraan": {
+        "precision": 0.8333333333333334,
+        "recall": 0.746268656716418,
+        "f1-score": 0.7874015748031497,
+        "support": 201.0
+      },
+      "Kasi Pelayanan": {
+        "precision": 0.8617788461538461,
+        "recall": 0.8951310861423221,
+        "f1-score": 0.8781383955909369,
+        "support": 801.0
+      },
+      "Kasi Pemerintahan": {
+        "precision": 0.6764705882352942,
+        "recall": 0.345,
+        "f1-score": 0.45695364238410596,
+        "support": 200.0
+      },
+      "Sekretaris Desa": {
+        "precision": 0.7688953488372093,
+        "recall": 0.8816666666666667,
+        "f1-score": 0.8214285714285714,
+        "support": 600.0
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Kasi Kesejahteraan",
+        "Kasi Pelayanan",
+        "Kasi Pemerintahan",
+        "Sekretaris Desa"
+      ],
+      "rows_true_cols_pred": [
+        [
+          150,
+          18,
+          4,
+          29
+        ],
+        [
+          8,
+          717,
+          14,
+          62
+        ],
+        [
+          11,
+          52,
+          69,
+          68
+        ],
+        [
+          11,
+          45,
+          15,
+          529
+        ]
+      ]
+    },
+    "split_reproduced": true
+  },
+  {
+    "model": "Category baseline \u2014 frozen IndoBERT + LinearSVC (18 raw classes)",
+    "test_rows": 1802,
+    "accuracy": 0.6248612652608213,
+    "weighted_f1": 0.6062194796121078,
+    "macro_f1": 0.5746534023601116,
+    "stored_weighted_f1": 0.6062194796121078,
+    "per_class": {
+      "Desa Berenergi Bersih dan Terbarukan": {
+        "precision": 0.9205607476635514,
+        "recall": 0.985,
+        "f1-score": 0.9516908212560387,
+        "support": 200.0
+      },
+      "Desa Damai Berkeadilan": {
+        "precision": 0.43243243243243246,
+        "recall": 0.31683168316831684,
+        "f1-score": 0.3657142857142857,
+        "support": 101.0
+      },
+      "Desa Layak Air Bersih dan Sanitasi": {
+        "precision": 0.768595041322314,
+        "recall": 0.93,
+        "f1-score": 0.8416289592760181,
+        "support": 200.0
+      },
+      "Desa Peduli Lingkungan Darat": {
+        "precision": 0.6486486486486487,
+        "recall": 0.47058823529411764,
+        "f1-score": 0.5454545454545454,
+        "support": 51.0
+      },
+      "Desa Peduli Lingkungan Laut": {
+        "precision": 0.803921568627451,
+        "recall": 0.8367346938775511,
+        "f1-score": 0.82,
+        "support": 49.0
+      },
+      "Desa Sehat dan Sejahtera": {
+        "precision": 0.5555555555555556,
+        "recall": 0.36764705882352944,
+        "f1-score": 0.4424778761061947,
+        "support": 68.0
+      },
+      "Desa Tanggap Pertumbuhan Iklim": {
+        "precision": 0.48148148148148145,
+        "recall": 0.26,
+        "f1-score": 0.33766233766233766,
+        "support": 50.0
+      },
+      "Desa Tanpa Kelaparan": {
+        "precision": 0.7159090909090909,
+        "recall": 0.9264705882352942,
+        "f1-score": 0.8076923076923077,
+        "support": 68.0
+      },
+      "Desa Tanpa Kemiskinan": {
+        "precision": 0.7291666666666666,
+        "recall": 0.5384615384615384,
+        "f1-score": 0.6194690265486725,
+        "support": 65.0
+      },
+      "Desa Tanpa Kesenjangan": {
+        "precision": 0.3728813559322034,
+        "recall": 0.2222222222222222,
+        "f1-score": 0.27848101265822783,
+        "support": 99.0
+      },
+      "Infrastruktur dan Inovasi Desa": {
+        "precision": 0.28378378378378377,
+        "recall": 0.2079207920792079,
+        "f1-score": 0.24,
+        "support": 101.0
+      },
+      "Kawasan Pemukiman Desa Aman dan Nyaman": {
+        "precision": 0.43010752688172044,
+        "recall": 0.4,
+        "f1-score": 0.41450777202072536,
+        "support": 100.0
+      },
+      "Kelembagaan Desa Dinamis dan Budaya Adaptif": {
+        "precision": 0.42071197411003236,
+        "recall": 0.65,
+        "f1-score": 0.5108055009823183,
+        "support": 200.0
+      },
+      "Kemitraan untuk Pembangunan Desa": {
+        "precision": 0.36507936507936506,
+        "recall": 0.23469387755102042,
+        "f1-score": 0.2857142857142857,
+        "support": 98.0
+      },
+      "Keterlibatan Perempuan Desa": {
+        "precision": 0.8333333333333334,
+        "recall": 0.9090909090909091,
+        "f1-score": 0.8695652173913043,
+        "support": 99.0
+      },
+      "Konsumsi dan Produksi Desa Sadar Lingkungan": {
+        "precision": 0.5555555555555556,
+        "recall": 0.5,
+        "f1-score": 0.5263157894736842,
+        "support": 50.0
+      },
+      "Pendidikan Desa Berkualitas": {
+        "precision": 0.7678571428571429,
+        "recall": 0.8514851485148515,
+        "f1-score": 0.8075117370892019,
+        "support": 101.0
+      },
+      "Pertumbuhan Ekonomi Desa Merata": {
+        "precision": 0.6460176991150443,
+        "recall": 0.7156862745098039,
+        "f1-score": 0.6790697674418604,
+        "support": 102.0
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Desa Berenergi Bersih dan Terbarukan",
+        "Desa Damai Berkeadilan",
+        "Desa Layak Air Bersih dan Sanitasi",
+        "Desa Peduli Lingkungan Darat",
+        "Desa Peduli Lingkungan Laut",
+        "Desa Sehat dan Sejahtera",
+        "Desa Tanggap Pertumbuhan Iklim",
+        "Desa Tanpa Kelaparan",
+        "Desa Tanpa Kemiskinan",
+        "Desa Tanpa Kesenjangan",
+        "Infrastruktur dan Inovasi Desa",
+        "Kawasan Pemukiman Desa Aman dan Nyaman",
+        "Kelembagaan Desa Dinamis dan Budaya Adaptif",
+        "Kemitraan untuk Pembangunan Desa",
+        "Keterlibatan Perempuan Desa",
+        "Konsumsi dan Produksi Desa Sadar Lingkungan",
+        "Pendidikan Desa Berkualitas",
+        "Pertumbuhan Ekonomi Desa Merata"
+      ],
+      "rows_true_cols_pred": [
+        [
+          197,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          32,
+          0,
+          0,
+          0,
+          2,
+          1,
+          1,
+          0,
+          7,
+          7,
+          8,
+          32,
+          3,
+          3,
+          0,
+          1,
+          3
+        ],
+        [
+          2,
+          0,
+          186,
+          1,
+          0,
+          0,
+          2,
+          0,
+          1,
+          1,
+          2,
+          2,
+          0,
+          1,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          9,
+          24,
+          1,
+          0,
+          2,
+          0,
+          0,
+          0,
+          1,
+          7,
+          3,
+          0,
+          0,
+          1,
+          1,
+          2
+        ],
+        [
+          0,
+          0,
+          0,
+          2,
+          41,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          5,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          7,
+          0,
+          0,
+          25,
+          0,
+          8,
+          1,
+          4,
+          4,
+          1,
+          9,
+          0,
+          2,
+          0,
+          2,
+          3
+        ],
+        [
+          1,
+          0,
+          9,
+          1,
+          1,
+          0,
+          13,
+          2,
+          0,
+          4,
+          3,
+          4,
+          1,
+          2,
+          2,
+          6,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          63,
+          3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          11,
+          35,
+          5,
+          0,
+          1,
+          1,
+          0,
+          2,
+          0,
+          4,
+          3
+        ],
+        [
+          0,
+          9,
+          3,
+          1,
+          1,
+          5,
+          2,
+          2,
+          3,
+          22,
+          4,
+          7,
+          29,
+          5,
+          0,
+          0,
+          2,
+          4
+        ],
+        [
+          0,
+          6,
+          7,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          4,
+          21,
+          13,
+          29,
+          6,
+          1,
+          0,
+          3,
+          9
+        ],
+        [
+          2,
+          7,
+          13,
+          1,
+          1,
+          1,
+          3,
+          0,
+          3,
+          3,
+          7,
+          40,
+          12,
+          0,
+          0,
+          3,
+          3,
+          1
+        ],
+        [
+          0,
+          12,
+          2,
+          1,
+          0,
+          1,
+          2,
+          0,
+          0,
+          2,
+          11,
+          4,
+          130,
+          14,
+          6,
+          1,
+          6,
+          8
+        ],
+        [
+          1,
+          5,
+          1,
+          2,
+          1,
+          2,
+          0,
+          0,
+          1,
+          3,
+          10,
+          3,
+          37,
+          23,
+          2,
+          0,
+          2,
+          5
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4,
+          3,
+          90,
+          1,
+          0,
+          0
+        ],
+        [
+          7,
+          1,
+          4,
+          3,
+          5,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          2,
+          0,
+          25,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          7,
+          3,
+          0,
+          0,
+          86,
+          1
+        ],
+        [
+          1,
+          0,
+          1,
+          0,
+          0,
+          2,
+          0,
+          1,
+          0,
+          2,
+          4,
+          1,
+          14,
+          1,
+          0,
+          1,
+          1,
+          73
+        ]
+      ]
+    },
+    "split_reproduced": true
+  },
+  {
+    "model": "Category baseline scored on the 9 merged classes (same split)",
+    "test_rows": 1802,
+    "accuracy": 0.6781354051054383,
+    "weighted_f1": 0.6725189370876955,
+    "macro_f1": 0.6725882236270451,
+    "stored_weighted_f1": null,
+    "per_class": {
+      "Air Bersih dan Sanitasi": {
+        "precision": 0.768595041322314,
+        "recall": 0.93,
+        "f1-score": 0.8416289592760181,
+        "support": 200.0
+      },
+      "Ekonomi dan Koperasi": {
+        "precision": 0.5795454545454546,
+        "recall": 0.51,
+        "f1-score": 0.5425531914893617,
+        "support": 200.0
+      },
+      "Energi dan Penerangan": {
+        "precision": 0.9205607476635514,
+        "recall": 0.985,
+        "f1-score": 0.9516908212560387,
+        "support": 200.0
+      },
+      "Infrastruktur dan Pemukiman Desa": {
+        "precision": 0.48502994011976047,
+        "recall": 0.40298507462686567,
+        "f1-score": 0.44021739130434784,
+        "support": 201.0
+      },
+      "Kelembagaan Desa": {
+        "precision": 0.42071197411003236,
+        "recall": 0.65,
+        "f1-score": 0.5108055009823183,
+        "support": 200.0
+      },
+      "Kesehatan dan Kesejahteraan": {
+        "precision": 0.8232044198895028,
+        "recall": 0.7412935323383084,
+        "f1-score": 0.7801047120418848,
+        "support": 201.0
+      },
+      "Lingkungan Hidup": {
+        "precision": 0.81875,
+        "recall": 0.655,
+        "f1-score": 0.7277777777777777,
+        "support": 200.0
+      },
+      "Pendidikan dan Pemberdayaan": {
+        "precision": 0.8,
+        "recall": 0.88,
+        "f1-score": 0.8380952380952381,
+        "support": 200.0
+      },
+      "Tata Kelola dan Keadilan": {
+        "precision": 0.5263157894736842,
+        "recall": 0.35,
+        "f1-score": 0.42042042042042044,
+        "support": 200.0
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Air Bersih dan Sanitasi",
+        "Ekonomi dan Koperasi",
+        "Energi dan Penerangan",
+        "Infrastruktur dan Pemukiman Desa",
+        "Kelembagaan Desa",
+        "Kesehatan dan Kesejahteraan",
+        "Lingkungan Hidup",
+        "Pendidikan dan Pemberdayaan",
+        "Tata Kelola dan Keadilan"
+      ],
+      "rows_true_cols_pred": [
+        [
+          186,
+          1,
+          2,
+          4,
+          0,
+          1,
+          5,
+          0,
+          1
+        ],
+        [
+          2,
+          102,
+          2,
+          18,
+          51,
+          6,
+          4,
+          5,
+          10
+        ],
+        [
+          0,
+          0,
+          197,
+          1,
+          0,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          20,
+          16,
+          2,
+          81,
+          41,
+          5,
+          9,
+          7,
+          20
+        ],
+        [
+          2,
+          22,
+          0,
+          15,
+          130,
+          1,
+          4,
+          12,
+          14
+        ],
+        [
+          7,
+          6,
+          2,
+          6,
+          10,
+          149,
+          0,
+          10,
+          11
+        ],
+        [
+          22,
+          7,
+          8,
+          16,
+          5,
+          3,
+          131,
+          3,
+          5
+        ],
+        [
+          0,
+          7,
+          0,
+          0,
+          11,
+          3,
+          1,
+          176,
+          2
+        ],
+        [
+          3,
+          15,
+          1,
+          26,
+          61,
+          13,
+          5,
+          6,
+          70
+        ]
+      ]
+    }
+  },
+  {
+    "model": "Priority baseline \u2014 frozen IndoBERT + LinearSVC (4 classes)",
+    "test_rows": 1802,
+    "accuracy": 0.6664816870144284,
+    "weighted_f1": 0.6670017093969847,
+    "macro_f1": 0.6775653010882673,
+    "stored_weighted_f1": 0.6670017093969847,
+    "per_class": {
+      "darurat": {
+        "precision": 0.9013698630136986,
+        "recall": 0.8844086021505376,
+        "f1-score": 0.89280868385346,
+        "support": 372.0
+      },
+      "rendah": {
+        "precision": 0.7261904761904762,
+        "recall": 0.7656903765690377,
+        "f1-score": 0.745417515274949,
+        "support": 478.0
+      },
+      "sedang": {
+        "precision": 0.46361746361746364,
+        "recall": 0.4988814317673378,
+        "f1-score": 0.48060344827586204,
+        "support": 447.0
+      },
+      "tinggi": {
+        "precision": 0.6261061946902655,
+        "recall": 0.5603960396039604,
+        "f1-score": 0.5914315569487983,
+        "support": 505.0
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "darurat",
+        "rendah",
+        "sedang",
+        "tinggi"
+      ],
+      "rows_true_cols_pred": [
+        [
+          329,
+          0,
+          14,
+          29
+        ],
+        [
+          0,
+          366,
+          92,
+          20
+        ],
+        [
+          8,
+          96,
+          223,
+          120
+        ],
+        [
+          28,
+          42,
+          152,
+          283
+        ]
+      ]
+    },
+    "split_reproduced": true
+  }
+]

@@ -281,4 +281,79 @@ Raw outputs
    logs — FIXED in run 5, key rotation by the student still to do)
  - ingest_service, drive_service and db_service internals (file parsing,
    chunking, Drive API calls, SQL)
- - Model quality (F1 scores) — measured by the evaluate/ scripts
+ - Model quality (F1 scores) — measured by the evaluate/ scripts (section 5)
+
+
+-------------------------------------------------------------------------------
+ 5. MODEL QUALITY — MACRO + PER-CLASS F1 (2026-11-11)
+-------------------------------------------------------------------------------
+ The training scripts recorded WEIGHTED F1 only (f1_score average='weighted'
+ in train_model.py, finetune_indobert.py, finetune_priority.py — the
+ 0.7832 / 0.6819 / 0.8024 in the docs are all weighted). evaluate/
+ per_class_f1.py rebuilds each test split exactly (data/training_data.csv,
+ 9008 rows, stratified 70/10/20, random_state=42 → 1802 test rows), runs
+ the SAVED models (GPU), and checks its weighted F1 against the value
+ stored at training: all 5 match → the splits are the original ones.
+ Full per-class tables + confusion matrices:
+ docs/testing/per-class-f1-2026-11-11.txt / .json
+
+ Model (production unless marked)               Acc     Weighted F1  Macro F1
+ Category  fine-tuned IndoBERT, 9 classes       0.7858  0.7832       0.7831
+ Priority  fine-tuned IndoBERT, 4 classes       0.6815  0.6819       0.6934
+ PIC       frozen IndoBERT + LinearSVC, 4       0.8130  0.8024       0.7360
+ Category baseline (frozen + LinearSVC), 18 raw 0.6249  0.6062       0.5747
+   same predictions mapped to the 9 classes     0.6781  0.6725       0.6726
+ Priority baseline (frozen + LinearSVC)         0.6665  0.6670       0.6776
+
+ What the per-class numbers show
+ - Category: balanced test set (~200 per class) → macro ≈ weighted. Weak
+   classes: Kelembagaan Desa (F1 0.580, recall 0.455), Infrastruktur dan
+   Pemukiman Desa (0.597), Tata Kelola dan Keadilan (0.635) — the same
+   confusion seen live in DO1 (a road report predicted Tata Kelola).
+   Strong: Energi 0.988, Air Bersih 0.927, Pendidikan 0.920
+ - Priority: darurat 0.899, rendah 0.772; the middle levels are hardest —
+   sedang 0.558, tinggi 0.544 (tinggi recall 0.482)
+ - PIC: imbalanced (801 / 600 / 201 / 200) → macro 0.736 is 0.066 below
+   weighted. Kasi Pemerintahan F1 0.457, recall 0.345: two thirds of its
+   reports go to another department. The admin approve/override step is
+   the safeguard
+ - The "0.62" category baseline = frozen IndoBERT + LinearSVC on the 18
+   RAW categories: CV weighted F1 0.6197 / test accuracy 0.6249 / test
+   weighted F1 0.6062 (macro 0.5747). It is NOT directly comparable with
+   the fine-tuned 0.7832 (9 merged classes): scored on the 9 classes the
+   baseline reaches 0.6725 weighted / 0.6726 macro (its own split —
+   stratified on the raw categories — same size, different rows)
+
+
+-------------------------------------------------------------------------------
+ 6. OBSERVATIONS FROM THE CODE CHECK FOR THE REPORT (2026-11-11, open)
+-------------------------------------------------------------------------------
+ P2  DOCX / DOC documents are downloaded but never indexed. drive_service
+     lists .docx/.doc as supported (SUPPORTED_MIME_TYPES) and downloads them
+     to data/drive_cache/, but ingest_service.ingest_documents() only
+     processes .pdf and .md — a Word file in the Drive folder is skipped
+     silently. No impact today: the Drive folder holds only PDFs (16) and
+     Markdown (2) on the PC and the VM. Possible fix: python-docx text
+     extraction → same chunk/embed path, or drop .docx/.doc from the list
+     and tell staff to upload PDFs.
+ P3  English summaries exist for only 3 of 21 knowledge-base sources
+     (8 chunks, first on 2026-09-06). The 17 PDFs indexed on 22–25 Aug
+     have none (the 18th source without one is english_faq_summary.txt,
+     itself English): ingest_single_pdf() skips an already-indexed file before
+     _embed_and_store() reaches the summary step, so documents indexed
+     before the feature never got one. English questions still work
+     (gemini-embedding-2-preview is multilingual; demo-data has 3 EN
+     questions at 0.68–0.80, plus the hand-made english_faq_summary.txt).
+     Possible fix: a one-off backfill that generates the missing summaries
+     (≈17 Gemini calls + embeddings — not on a demo / UAT day).
+ P4  Retrain promotion tie rule: champion_challenger() promotes only when
+     challenger test F1 > champion test F1 (strictly, weighted F1, both
+     scored on the challenger's test set) — a tie keeps the current
+     champion. Not covered by a test. Retraining covers category and
+     priority only; the PIC model (triage_model.joblib) is never retrained.
+ P5  A document removed from the Drive folder stays in the knowledge base:
+     sync_drive_documents() only downloads and ingest only adds — nothing
+     deletes chunks whose source is no longer in Drive (nor the cached
+     file). Removal is a manual delete_chunks_by_source() (as done for
+     DO9). Possible fix: after listing Drive, delete chunks + cache files
+     for sources not in the listing (keep local resolution_*.md files).

@@ -1,0 +1,85 @@
+Per-class evaluation of the saved triage models — 2026-11-11
+script: evaluate/per_class_f1.py · data: data\training_data.csv (9008 rows) · split: stratified 70/10/20, random_state=42 · device: cuda
+
+Category — fine-tuned IndoBERT (ft_run1_lr2e5, 9 classes)
+---------------------------------------------------------
+test rows 1802 · accuracy 0.7858 · weighted F1 0.7832 · MACRO F1 0.7831
+stored weighted F1 at training 0.7832 → split reproduced: YES
+  class                                            prec recall     F1     n
+  Energi dan Penerangan                           0.980  0.995  0.988   200
+  Air Bersih dan Sanitasi                         0.879  0.980  0.927   200
+  Pendidikan dan Pemberdayaan                     0.924  0.915  0.920   200
+  Kesehatan dan Kesejahteraan                     0.845  0.871  0.858   201
+  Lingkungan Hidup                                0.867  0.841  0.854   201
+  Ekonomi dan Koperasi                            0.725  0.660  0.691   200
+  Tata Kelola dan Keadilan                        0.584  0.695  0.635   200
+  Infrastruktur dan Pemukiman Desa                0.545  0.660  0.597   200
+  Kelembagaan Desa                                0.798  0.455  0.580   200
+
+Priority — fine-tuned IndoBERT (pri_run1_lr2e5_b8, 4 classes)
+-------------------------------------------------------------
+test rows 1802 · accuracy 0.6815 · weighted F1 0.6819 · MACRO F1 0.6934
+stored weighted F1 at training 0.6819 → split reproduced: YES
+  class                                            prec recall     F1     n
+  darurat                                         0.910  0.888  0.899   376
+  rendah                                          0.772  0.772  0.772   474
+  sedang                                          0.503  0.626  0.558   479
+  tinggi                                          0.625  0.482  0.544   473
+
+PIC — frozen IndoBERT + LinearSVC (production)
+----------------------------------------------
+test rows 1802 · accuracy 0.8130 · weighted F1 0.8024 · MACRO F1 0.7360
+stored weighted F1 at training 0.8024 → split reproduced: YES
+  class                                            prec recall     F1     n
+  Kasi Pelayanan                                  0.862  0.895  0.878   801
+  Sekretaris Desa                                 0.769  0.882  0.821   600
+  Kasi Kesejahteraan                              0.833  0.746  0.787   201
+  Kasi Pemerintahan                               0.676  0.345  0.457   200
+
+Category baseline — frozen IndoBERT + LinearSVC (18 raw classes)
+----------------------------------------------------------------
+test rows 1802 · accuracy 0.6249 · weighted F1 0.6062 · MACRO F1 0.5747
+stored weighted F1 at training 0.6062 → split reproduced: YES
+  class                                            prec recall     F1     n
+  Desa Berenergi Bersih dan Terbarukan            0.921  0.985  0.952   200
+  Keterlibatan Perempuan Desa                     0.833  0.909  0.870    99
+  Desa Layak Air Bersih dan Sanitasi              0.769  0.930  0.842   200
+  Desa Peduli Lingkungan Laut                     0.804  0.837  0.820    49
+  Desa Tanpa Kelaparan                            0.716  0.926  0.808    68
+  Pendidikan Desa Berkualitas                     0.768  0.851  0.808   101
+  Pertumbuhan Ekonomi Desa Merata                 0.646  0.716  0.679   102
+  Desa Tanpa Kemiskinan                           0.729  0.538  0.619    65
+  Desa Peduli Lingkungan Darat                    0.649  0.471  0.545    51
+  Konsumsi dan Produksi Desa Sadar Lingkungan     0.556  0.500  0.526    50
+  Kelembagaan Desa Dinamis dan Budaya Adaptif     0.421  0.650  0.511   200
+  Desa Sehat dan Sejahtera                        0.556  0.368  0.442    68
+  Kawasan Pemukiman Desa Aman dan Nyaman          0.430  0.400  0.415   100
+  Desa Damai Berkeadilan                          0.432  0.317  0.366   101
+  Desa Tanggap Pertumbuhan Iklim                  0.481  0.260  0.338    50
+  Kemitraan untuk Pembangunan Desa                0.365  0.235  0.286    98
+  Desa Tanpa Kesenjangan                          0.373  0.222  0.278    99
+  Infrastruktur dan Inovasi Desa                  0.284  0.208  0.240   101
+
+Category baseline scored on the 9 merged classes (same split)
+-------------------------------------------------------------
+test rows 1802 · accuracy 0.6781 · weighted F1 0.6725 · MACRO F1 0.6726
+  class                                            prec recall     F1     n
+  Energi dan Penerangan                           0.921  0.985  0.952   200
+  Air Bersih dan Sanitasi                         0.769  0.930  0.842   200
+  Pendidikan dan Pemberdayaan                     0.800  0.880  0.838   200
+  Kesehatan dan Kesejahteraan                     0.823  0.741  0.780   201
+  Lingkungan Hidup                                0.819  0.655  0.728   200
+  Ekonomi dan Koperasi                            0.580  0.510  0.543   200
+  Kelembagaan Desa                                0.421  0.650  0.511   200
+  Infrastruktur dan Pemukiman Desa                0.485  0.403  0.440   201
+  Tata Kelola dan Keadilan                        0.526  0.350  0.420   200
+
+Priority baseline — frozen IndoBERT + LinearSVC (4 classes)
+-----------------------------------------------------------
+test rows 1802 · accuracy 0.6665 · weighted F1 0.6670 · MACRO F1 0.6776
+stored weighted F1 at training 0.6670 → split reproduced: YES
+  class                                            prec recall     F1     n
+  darurat                                         0.901  0.884  0.893   372
+  rendah                                          0.726  0.766  0.745   478
+  tinggi                                          0.626  0.560  0.591   505
+  sedang                                          0.464  0.499  0.481   447
