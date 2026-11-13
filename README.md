@@ -14,25 +14,31 @@ the Desa Punggul Helpdesk system:
 
 - **RAG Pipeline** — Hybrid BM25 + vector retrieval
   with RRF fusion using Supabase pgvector
-- **ML Triage** — Multilingual ticket classification
-  (category, priority, PIC recommendation)
+- **ML Triage** — ticket classification (category, priority, PIC
+  recommendation) with fine-tuned IndoBERT, retrainable from the admin page
 - **Google Drive Sync** — Automatic knowledge base
-  ingestion with English summary generation
+  ingestion with English summary generation; resolved tickets become
+  knowledge-base documents
 - **RAGAS Evaluation** — Automated RAG quality
   assessment (14/14 question coverage)
+
+Runs as the `rag` container of the live site https://bantudesa.dpdns.org
+(GCP VM, behind Cloudflare Tunnel; its port is never public). Deployment
+guide: [ai-helpdesk-laravel/docs/deployment.md](https://github.com/zc100504/ai-helpdesk-laravel/blob/main/docs/deployment.md).
 
 ## System Architecture
 
 ```
 Laravel Frontend
-    ↓ HTTP
+    ↓ HTTP (private, inside the VM)
 FastAPI Service (this repo)
 ├── /query        → RAG Pipeline → Gemini LLM
-├── /predict      → ML Model → LinearSVC
-├── /summarise    → Gemini (ticket summarisation)
+├── /predict      → fine-tuned IndoBERT (category, priority) + IndoBERT/LinearSVC (PIC)
+├── /summarise    → Gemini (ticket summary + subject)
+├── /retrain      → background retrain from approved/overridden tickets
 └── /sync-drive   → Google Drive → pgvector
     ↓
-Supabase pgvector (258 chunks, 16 documents)
+Supabase pgvector (~270 chunks, 24 documents incl. resolutions + English summaries)
 Google Drive (Desa Punggul Knowledge Base)
 Google Gemini API (LLM + Embeddings)
 ```
@@ -42,12 +48,13 @@ Google Gemini API (LLM + Embeddings)
 | Component | Technology |
 |-----------|-----------|
 | Framework | FastAPI, Python 3.13 |
-| LLM | Google Gemini 3.5 Flash Lite |
+| LLM | Google Gemini 3.5 Flash Lite (setting: `GEMINI_MODEL`) |
 | Embeddings | Gemini Embedding 2 Preview |
 | Vector DB | Supabase pgvector |
 | RAG | Custom Hybrid BM25 + Vector + RRF |
-| ML Model | paraphrase-multilingual-mpnet-base-v2 + LinearSVC |
-| Evaluation | RAGAS 0.4.3 |
+| ML Models | IndoBERT (indobenchmark/indobert-base-p1): fine-tuned for category + priority; frozen + LinearSVC for PIC |
+| Evaluation | RAGAS 0.4.3; weighted + macro F1 (evaluate/per_class_f1.py) |
+| Deployment | Docker (CPU), GitHub Actions CI + one-click CD |
 
 ## Prerequisites
 
@@ -129,6 +136,9 @@ python main.py
 | `/sync-drive/status` | GET | Sync status + chunk count |
 | `/sync-drive/job/{id}` | GET | Specific job status |
 | `/predict/health` | GET | ML model health |
+| `/retrain` | POST | Start a retrain in the background (returns `job_id`) |
+| `/retrain/job/{id}` | GET | Retrain progress / result |
+| `/retrain/status` | GET | Champion models + labelled ticket count |
 
 ## RAG Pipeline
 
@@ -161,31 +171,54 @@ Evaluated on 14 test questions, 14/14 coverage:
 | Context Precision | 0.7440 | ≥ 0.65 | ✅ |
 | Context Recall | 0.8333 | ≥ 0.60 | ✅ |
 
-## ML Triage Model
+## ML Triage Models
 
-- **Embedding:** paraphrase-multilingual-mpnet-base-v2
-  (frozen feature extractor)
-- **Classifier:** LinearSVC (3 independent classifiers)
+Three classifiers; the active ones are whatever `models/champion_*.json`
+point to (a retrain promotes a challenger only if it scores higher).
+
+| Output | Model | Weighted F1 | Macro F1 |
+|--------|-------|-------------|----------|
+| Category (9 consolidated from 18) | fine-tuned IndoBERT | 0.7832 | 0.7831 |
+| Priority (darurat / tinggi / sedang / rendah) | fine-tuned IndoBERT | 0.6819 | 0.6934 |
+| PIC (4 departments) | frozen IndoBERT + LinearSVC | 0.8024 | 0.7360 |
+
 - **Languages:** Bahasa Indonesia + English
-- **Classes:** 18 categories, 4 priorities, 4 PICs
-- **Training:** MLflow experiment tracking + W&B
+- **Retraining:** uses approved AND overridden tickets (needs >= 50);
+  experiment tracking with MLflow + W&B
+- Models load at start-up in Docker (`PRELOAD_MODELS=1`), CPU on the VM
+
+## Tests, Docker and CI/CD
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+211 pytest tests (Gemini, Supabase and Drive faked) — results in
+`docs/testing/test-results.txt`. **CI** (`.github/workflows/ci.yml`):
+pytest + Docker image build. **CD** (`.github/workflows/deploy.yml`):
+Actions → **Deploy** → Run workflow — refuses unless CI passed on that
+commit, rebuilds only the `rag` container on the VM, health-checks and
+rolls back by itself. The image is run by
+`ai-helpdesk-laravel/docker-compose.yml`.
 
 ## Project Structure
 
 ```
+main.py                    # FastAPI routes
 services/
 ├── rag_service.py         # RAG pipeline + generation
 ├── ingest_service.py      # Document ingestion + chunking
-├── ml_service.py          # ML triage model
+├── ml_service.py          # ML triage (champion models)
+├── retrain_service.py     # Background retrain + promotion
+├── resolution_service.py  # Resolved tickets → knowledge base
 ├── drive_service.py       # Google Drive integration
 └── db_service.py          # pgvector database operations
 evaluate/
 ├── ragas_eval.py          # RAGAS evaluation pipeline
-└── ragas_results.json     # Latest evaluation results
-data/
-└── english_faq_summary.txt # English KB document
-models/
-└── triage_model.joblib    # Trained ML model
+└── per_class_f1.py        # Weighted + macro F1 per model
+models/                    # champion files (not in git / the image)
+tests/                     # pytest
 ```
 
 ## Related Repository

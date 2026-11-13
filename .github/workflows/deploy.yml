@@ -1,0 +1,88 @@
+# Continuous delivery: deploy the Python service (rag container) to the live VM
+# with one click (Actions → Deploy → Run workflow). Never runs by itself.
+# Full description: ai-helpdesk-laravel/docs/deployment.md "Continuous delivery".
+#
+# Flow: refuse unless CI passed on this exact commit → SSH to the VM with a
+# deploy key that can only run /opt/bantu-desa/deploy.sh → that script pulls
+# this commit, rebuilds rag (models reload, ~30 s), waits for the health checks
+# and rolls back by itself if they fail → this job checks the public site.
+#
+# Repository secrets (Settings → Secrets and variables → Actions), the same
+# values as in ai-helpdesk-laravel:
+#   VM_SSH_KEY      private deploy key (ed25519)
+#   VM_HOST         the VM's external IP (changes if the VM is stopped and started)
+#   VM_KNOWN_HOSTS  "bantu-desa ssh-ed25519 AAAA…" — the VM's pinned host key
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deploy:
+    name: Deploy to the GCP VM
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Only main is deployed
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Deploys run from main only (this run is on ${GITHUB_REF})."
+          exit 1
+
+      - name: CI must have passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&per_page=10" \
+            --jq '[.workflow_runs[] | select(.status == "completed")][0].conclusion // "none"')
+          echo "CI on ${GITHUB_SHA:0:7}: ${result}"
+          if [ "$result" != "success" ]; then
+            echo "::error::CI has not passed on ${GITHUB_SHA:0:7} (result: ${result}). Wait for a green CI run, then deploy again."
+            exit 1
+          fi
+
+      - name: Set up the deploy key
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy on the VM (pull, rebuild, health checks, rollback on failure)
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o HostKeyAlias=bantu-desa -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              "helpdesk_desapunggul@${VM_HOST}" "rag ${GITHUB_SHA}"
+
+      - name: Public site answers from outside
+        run: |
+          for i in $(seq 1 10); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://bantudesa.dpdns.org/up || true)
+            echo "attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            if [ "$code" = "403" ]; then echo "::warning::Cloudflare challenged the GitHub runner (bot check); the VM's own public check passed."; exit 0; fi
+            sleep 5
+          done
+          echo "::error::https://bantudesa.dpdns.org/up did not answer 200"
+          exit 1
+
+      - name: Summary
+        if: success()
+        run: |
+          {
+            echo "### Deployed ai-helpdesk-rag \`${GITHUB_SHA:0:7}\`"
+            echo "Live at https://bantudesa.dpdns.org — CI green, health checks passed."
+          } >> "$GITHUB_STEP_SUMMARY"
