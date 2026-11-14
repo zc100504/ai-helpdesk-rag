@@ -195,12 +195,26 @@ python -m pytest
 ```
 
 211 pytest tests (Gemini, Supabase and Drive faked) — results in
-`docs/testing/test-results.txt`. **CI** (`.github/workflows/ci.yml`):
-pytest + Docker image build. **CD** (`.github/workflows/deploy.yml`):
-Actions → **Deploy** → Run workflow — refuses unless CI passed on that
-commit, rebuilds only the `rag` container on the VM, health-checks and
-rolls back by itself. The image is run by
-`ai-helpdesk-laravel/docker-compose.yml`.
+`docs/testing/test-results.txt`.
+
+- **CI** (`.github/workflows/ci.yml`, runs by itself on every push):
+  pytest + Docker image build. Never deploys.
+- **CD** (`.github/workflows/deploy.yml`, runs only when someone presses
+  **Actions → Deploy → Run workflow** on `main`):
+  1. stops unless CI passed on that exact commit;
+  2. connects to the VM with a deploy key that can only run
+     `/opt/bantu-desa/deploy.sh` and sends `rag <commit>`;
+  3. the script pulls that commit, rebuilds **only the `rag` container**
+     (models reload, ~30–60 s), waits until it is healthy and checks the
+     web app, `/predict/health`, the tunnel and the public site;
+  4. if the new version isn't healthy it rolls back to the previous commit
+     by itself and the run fails;
+  5. GitHub checks the public site once more → green = live.
+
+  The image is run by `ai-helpdesk-laravel/docker-compose.yml`. Full
+  guide (secrets, step-by-step use, what each failure means):
+  [ai-helpdesk-laravel/docs/deployment.md](https://github.com/zc100504/ai-helpdesk-laravel/blob/main/docs/deployment.md)
+  "Continuous delivery (CD)".
 
 ## Project Structure
 
