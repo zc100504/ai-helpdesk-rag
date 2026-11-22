@@ -3,7 +3,8 @@
  FastAPI service: pytest
 ===============================================================================
 
-Latest run      : 2026-11-22 (run 11, Drive mirror sync — P5 fixed; not deployed)
+Latest run      : 2026-11-22 (run 12, tighter Drive-id pattern; run 11 = Drive
+                  mirror, deployed as 8c0d2c8)
 Result          : PASSED — 218 tests, 0 failed, 0 errors, 0 skipped
 Duration        : 0.65 s inside pytest (about 50 s including importing the
                   ML libraries on startup)
@@ -380,4 +381,16 @@ Raw outputs
      chunks + cache deleted; edited on Drive (modifiedTime newer than the
      cache copy) → old chunks deleted and re-indexed; local resolution_*.md
      and other non-Drive sources are never touched; an empty or failed
-     Drive listing removes nothing. Not deployed yet.
+     Drive listing removes nothing. DEPLOYED 2026-11-22 (8c0d2c8).
+     FIRST LIVE SYNC 09:42 UTC: 17 Drive documents, removed 2 sources —
+     1ijR0AlVvM1UfLeVzIi58lvdd7dbeRgaT.md (an old resolution no longer on
+     Drive: correct) and tata-cara-pengaduan-penyalahgunaan-wewenang-
+     pejabat-badan-publik.pdf (a 2026-10 manual upload under its real
+     name — the id pattern matched a long all-lowercase name; harmless,
+     the same document is indexed under its Drive id 12d86…, but not by
+     design). FIXED (run 12, 218 tests): the pattern now needs 25–60
+     chars with a digit AND a capital (all 18 real Drive ids still
+     match); test covers both names. Remaining non-Drive sources: "PERDES
+     NO 1 … 2025.pdf" + "SK KESENIAN ADAT.pdf" (old copies of Drive
+     documents — duplicates) and the hand-made english_faq_summary.txt
+     (kept on purpose).

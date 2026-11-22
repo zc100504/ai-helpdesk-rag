@@ -176,10 +176,15 @@ def download_file(file_id: str,
 
 # ── Keeping the knowledge base equal to Drive (UAT OBS-6 / rag P5) ───────────
 # Knowledge-base chunks of a Drive document carry its cache file name
-# ({file_id}.pdf / .md / …) as source_file. A Drive file id is 25+ letters,
-# digits, "-" or "_"; other sources (e.g. resolution_TICKET-021.md, written
-# locally when Drive upload is off) never match and are never pruned here.
-_DRIVE_SOURCE = re.compile(r'^[A-Za-z0-9_-]{25,}\.(pdf|docx|doc|md)$')
+# ({file_id}.pdf / .md / …) as source_file. A Drive file id is 25–60
+# letters, digits, "-" or "_" and mixes digits with capitals
+# ("1MeMgpdJOIWTjEsQt9DYMOn5gczvX8yg0"). Other sources — local
+# resolution_TICKET-021.md, the hand-made english_faq_summary.txt, old
+# manual uploads under their real name — never match and are never pruned.
+# (A long all-lowercase name like "tata-cara-pengaduan-…-publik.pdf" DID
+# match the first version of this pattern on 2026-11-22: harmless that
+# time, the same document is on Drive under its id, but not by design.)
+_DRIVE_SOURCE = re.compile(r'^(?=[^.]*\d)(?=[^.]*[A-Z])[A-Za-z0-9_-]{25,60}\.(pdf|docx|doc|md)$')
 _CACHE_SUFFIXES = sorted(set(SUPPORTED_MIME_TYPES.values())) + ['.txt']  # .txt = OCR cache
 
 

@@ -129,7 +129,11 @@ def test_documents_removed_from_drive_leave_the_knowledge_base(cache, drive, db)
     _cached(cache, f"{GONE}.md", NOV_1)
     _cached(cache, f"{GONE}.txt", NOV_1)
     db.sources = {f"{KEEP}.pdf": 4, f"{GONE}.md": 2, f"{GONE_NO_CACHE}.pdf": 3,
-                  "resolution_TICKET-021.md": 5, "Perdes_7_2025.pdf": 9}
+                  "resolution_TICKET-021.md": 5, "Perdes_7_2025.pdf": 9,
+                  # long all-lowercase real name — removed by mistake on the live
+                  # site 2026-11-22 with the first id pattern
+                  "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf": 3,
+                  "english_faq_summary.txt": 2}
     drive.files = [_item(KEEP)]
 
     result = ds.sync_drive_documents()
@@ -138,7 +142,9 @@ def test_documents_removed_from_drive_leave_the_knowledge_base(cache, drive, db)
     assert result["removed"] == 2
     assert not (cache / f"{GONE}.md").exists() and not (cache / f"{GONE}.txt").exists()
     # Not Drive documents → never touched by the mirror
-    assert "resolution_TICKET-021.md" in db.sources and "Perdes_7_2025.pdf" in db.sources
+    for kept in ("resolution_TICKET-021.md", "Perdes_7_2025.pdf", "english_faq_summary.txt",
+                 "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf"):
+        assert kept in db.sources
     assert f"{KEEP}.pdf" in db.sources
 
 
