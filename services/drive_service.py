@@ -6,7 +6,9 @@ Replaces local data/kb_documents/ folder.
 
 import os
 import io
+import re
 import time
+from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
 from googleapiclient.discovery import build
@@ -123,29 +125,36 @@ def list_folder_contents(folder_id: str,
     return files
 
 
+def _drive_timestamp(item: dict) -> float | None:
+    """Drive's modifiedTime ('2026-11-22T08:00:00.000Z') as a Unix timestamp."""
+    value = item.get('modifiedTime')
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace('Z', '+00:00')).timestamp()
+    except ValueError:
+        return None
+
+
 def download_file(file_id: str,
                   file_name: str,
-                  mime_type: str) -> Path:
+                  mime_type: str,
+                  modified_at: float | None = None) -> tuple[Path, bool]:
     """
-    Download a file from Drive to local cache.
-    Returns path to downloaded file.
-    Skips download if cached version exists
-    with same modification time.
+    Download a file from Drive to the local cache as {file_id}{ext}.
+    Returns (path, downloaded) — downloaded=False on a cache hit.
+    The cache file's mtime is set to Drive's modifiedTime, so the next sync
+    can tell whether the document was edited on Drive since.
     """
     service = get_drive_service()
     DOWNLOAD_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
     extension = SUPPORTED_MIME_TYPES.get(mime_type, '.pdf')
-    # Sanitise filename for filesystem
-    safe_name = "".join(
-        c for c in file_name
-        if c.isalnum() or c in (' ', '-', '_', '.')
-    ).strip()
     local_path = DOWNLOAD_CACHE_DIR / f"{file_id}{extension}"
 
     if local_path.exists():
         print(f"  [CACHE HIT] {file_name}")
-        return local_path
+        return local_path, False
 
     print(f"  [DOWNLOAD] {file_name}")
     request = service.files().get_media(fileId=file_id)
@@ -158,38 +167,106 @@ def download_file(file_id: str,
 
     buffer.seek(0)
     local_path.write_bytes(buffer.read())
+    if modified_at:
+        os.utime(local_path, (modified_at, modified_at))
     print(f"  [SAVED] {local_path.name} "
           f"({local_path.stat().st_size:,} bytes)")
-    return local_path
+    return local_path, True
+
+
+# ── Keeping the knowledge base equal to Drive (UAT OBS-6 / rag P5) ───────────
+# Knowledge-base chunks of a Drive document carry its cache file name
+# ({file_id}.pdf / .md / …) as source_file. A Drive file id is 25+ letters,
+# digits, "-" or "_"; other sources (e.g. resolution_TICKET-021.md, written
+# locally when Drive upload is off) never match and are never pruned here.
+_DRIVE_SOURCE = re.compile(r'^[A-Za-z0-9_-]{25,}\.(pdf|docx|doc|md)$')
+_CACHE_SUFFIXES = sorted(set(SUPPORTED_MIME_TYPES.values())) + ['.txt']  # .txt = OCR cache
+
+
+def _delete_source(source_file: str) -> int:
+    from services.db_service import delete_chunks_by_source
+    return delete_chunks_by_source(source_file)
+
+
+def _list_sources() -> list[str]:
+    from services.db_service import list_sources
+    return list_sources()
+
+
+def _forget_cached(file_id: str) -> None:
+    """Remove every cached copy of one Drive file (document + OCR text)."""
+    for suffix in _CACHE_SUFFIXES:
+        path = DOWNLOAD_CACHE_DIR / f"{file_id}{suffix}"
+        if path.exists():
+            path.unlink()
+
+
+def _prune_removed(drive_ids: set[str]) -> int:
+    """
+    Forget documents that are no longer in the Drive folder (deleted,
+    trashed or moved to _Arsip): their knowledge-base chunks and cache
+    files. Returns how many documents were removed.
+    """
+    removed = set()
+
+    for source in _list_sources():
+        if _DRIVE_SOURCE.match(source) and Path(source).stem not in drive_ids:
+            chunks = _delete_source(source)
+            print(f"  [REMOVED] {source} — no longer on Drive ({chunks} chunks)")
+            removed.add(Path(source).stem)
+
+    if DOWNLOAD_CACHE_DIR.exists():
+        for path in DOWNLOAD_CACHE_DIR.iterdir():
+            if path.suffix in _CACHE_SUFFIXES and path.stem not in drive_ids:
+                path.unlink()
+                removed.add(path.stem)
+
+    return len(removed)
 
 
 def sync_drive_documents() -> dict:
     """
-    List all documents in Drive folder,
-    download new ones to cache.
-    Returns summary of sync operation.
+    Make the local cache — and so the knowledge base — equal to the Drive
+    folder: download new documents, re-download documents edited on Drive
+    (their old chunks are deleted so ingest_documents() indexes the new
+    text), and forget documents no longer on Drive.
+    Returns a summary of what changed.
     """
     print(f"\nSyncing from Google Drive...")
     print(f"Root folder: {ROOT_FOLDER_ID}")
 
+    # Raises on a Drive API error → the job fails and nothing is removed
     files = list_folder_contents(
         ROOT_FOLDER_ID,
         "root"
     )
     print(f"Found {len(files)} supported documents")
 
-    downloaded = 0
-    cached = 0
-    errors = 0
+    downloaded = updated = cached = errors = 0
 
     for file in files:
         try:
-            local_path = download_file(
+            extension = SUPPORTED_MIME_TYPES.get(file['mimeType'], '.pdf')
+            cached_path = DOWNLOAD_CACHE_DIR / f"{file['id']}{extension}"
+            modified_at = _drive_timestamp(file)
+
+            # Edited on Drive since we downloaded it → index it again
+            edited = (cached_path.exists() and modified_at is not None
+                      and modified_at > cached_path.stat().st_mtime + 1)
+            if edited:
+                chunks = _delete_source(cached_path.name)
+                _forget_cached(file['id'])
+                print(f"  [CHANGED] {file['name']} — re-indexing ({chunks} old chunks)")
+
+            _, was_downloaded = download_file(
                 file['id'],
                 file['name'],
-                file['mimeType']
+                file['mimeType'],
+                modified_at,
             )
-            if downloaded == 0 and cached == 0:
+            if edited:
+                updated += 1
+            elif was_downloaded:
                 downloaded += 1
             else:
                 cached += 1
@@ -198,9 +275,19 @@ def sync_drive_documents() -> dict:
             errors += 1
         time.sleep(0.1)  # Rate limit
 
+    # An empty listing is far more likely a wrong folder id or lost access
+    # than an empty knowledge base — never wipe everything because of it
+    if files:
+        removed = _prune_removed({f['id'] for f in files})
+    else:
+        removed = 0
+        print("  [SKIP] Drive folder looks empty — nothing removed")
+
     return {
         'total_files': len(files),
         'downloaded': downloaded,
+        'updated': updated,
+        'removed': removed,
         'cached': cached,
         'errors': errors,
         'cache_dir': str(DOWNLOAD_CACHE_DIR),

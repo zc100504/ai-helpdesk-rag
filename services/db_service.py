@@ -181,6 +181,17 @@ def chunk_exists(file_name):
     return exists
 
 
+def list_sources():
+    """Distinct source_file names in the knowledge base (one per document)."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT DISTINCT source_file FROM knowledge_base;")
+    sources = [row[0] for row in cur.fetchall() if row[0]]
+    cur.close()
+    conn.close()
+    return sources
+
+
 def delete_chunks_by_source(source_file):
     """Remove every chunk (incl. its English summary) of one source document.
     Used when a resolution document is regenerated for a re-resolved ticket."""

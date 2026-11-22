@@ -3,8 +3,8 @@
  FastAPI service: pytest
 ===============================================================================
 
-Latest run      : 2026-11-11 (run 10, Gemini model + thinking as settings)
-Result          : PASSED — 211 tests, 0 failed, 0 errors, 0 skipped
+Latest run      : 2026-11-22 (run 11, Drive mirror sync — P5 fixed; not deployed)
+Result          : PASSED — 218 tests, 0 failed, 0 errors, 0 skipped
 Duration        : 0.65 s inside pytest (about 50 s including importing the
                   ML libraries on startup)
 
@@ -118,6 +118,24 @@ Run history
                                  story reached the report suggestion, 4–9 s
                                  per reply → the fallback while flash-lite's
                                  daily quota is used up
+ 11   2026-11-22    218       0  P5 fixed (Laravel UAT DEF-8 / OBS-6): Drive →
+                                 knowledge-base mirror in drive_service.
+                                 sync_drive_documents + db_service.
+                                 list_sources; download_file returns
+                                 (path, downloaded) and stamps the cache file
+                                 with Drive's modifiedTime (the old
+                                 downloaded/cached counts were wrong: only
+                                 the first file counted as downloaded). New
+                                 tests/test_drive_sync.py (6): new / cached /
+                                 edited (re-indexed, OCR text dropped) /
+                                 removed (non-Drive sources kept) / empty
+                                 listing / Drive error / one failed download.
+                                 It loads the real drive_service (conftest
+                                 mocks it for the endpoint tests). Also
+                                 2026-11-22 on the live VM:
+                                 resolution_TICKET-021.md removed (5 chunks)
+                                 → B04 drain story = clarify ×3, report at
+                                 message 4
 
 Environment
 -----------
@@ -357,3 +375,9 @@ Raw outputs
      file). Removal is a manual delete_chunks_by_source() (as done for
      DO9). Possible fix: after listing Drive, delete chunks + cache files
      for sources not in the listing (keep local resolution_*.md files).
+     STATUS: FIXED 2026-11-22 (run 11, Laravel UAT DEF-8): the sync now
+     mirrors Drive — removed (deleted / trashed / moved to _Arsip) →
+     chunks + cache deleted; edited on Drive (modifiedTime newer than the
+     cache copy) → old chunks deleted and re-indexed; local resolution_*.md
+     and other non-Drive sources are never touched; an empty or failed
+     Drive listing removes nothing. Not deployed yet.
