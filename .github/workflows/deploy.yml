@@ -1,5 +1,9 @@
-# Continuous delivery: deploy the Python service (rag container) to the live VM
-# with one click (Actions → Deploy → Run workflow). Never runs by itself.
+# Deploy the Python service (rag container) to the live VM. Two ways:
+#   1. By hand: Actions → Deploy → Run workflow (always allowed, on main).
+#   2. Automatically when CI finishes green after a push to main — ONLY while
+#      the repository variable AUTO_DEPLOY is "true" (Settings → Secrets and
+#      variables → Actions → Variables). Set it to "false" on UAT, usability
+#      or recording days (live site + dev PC share one database).
 # Full description: ai-helpdesk-laravel/docs/deployment.md "Continuous delivery".
 #
 # Flow: refuse unless CI passed on this exact commit → SSH to the VM with a
@@ -12,10 +16,17 @@
 #   VM_SSH_KEY      private deploy key (ed25519)
 #   VM_HOST         the VM's external IP (changes if the VM is stopped and started)
 #   VM_KNOWN_HOSTS  "bantu-desa ssh-ed25519 AAAA…" — the VM's pinned host key
+# Repository variable (not a secret):
+#   AUTO_DEPLOY     "true" = deploy after every green CI on main; anything
+#                   else (or missing) = button only
 name: Deploy
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
 
 concurrency:
   group: deploy-production
@@ -28,9 +39,28 @@ permissions:
 jobs:
   deploy:
     name: Deploy to the GCP VM
+    # Button: always. Automatic: only a green CI run started by a push to main
+    # in this repository (not a pull request), and only while AUTO_DEPLOY is on.
+    # Otherwise the run shows as "skipped" and nothing happens.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.AUTO_DEPLOY == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      # The commit CI just tested (automatic) or the tip of main (button). If
+      # main moved on since, deploy.sh on the VM refuses this one and the newer
+      # commit's own run deploys it.
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      TRIGGER: ${{ github.event_name == 'workflow_run' && 'automatic (green CI, AUTO_DEPLOY on)' || 'manual (Run workflow)' }}
     steps:
+      - name: What is being deployed
+        run: echo "Deploying ${DEPLOY_SHA:0:7} — trigger ${TRIGGER}"
+
       - name: Only main is deployed
         if: github.ref != 'refs/heads/main'
         run: |
@@ -41,11 +71,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          result=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&per_page=10" \
+          result=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${DEPLOY_SHA}&per_page=10" \
             --jq '[.workflow_runs[] | select(.status == "completed")][0].conclusion // "none"')
-          echo "CI on ${GITHUB_SHA:0:7}: ${result}"
+          echo "CI on ${DEPLOY_SHA:0:7}: ${result}"
           if [ "$result" != "success" ]; then
-            echo "::error::CI has not passed on ${GITHUB_SHA:0:7} (result: ${result}). Wait for a green CI run, then deploy again."
+            echo "::error::CI has not passed on ${DEPLOY_SHA:0:7} (result: ${result}). Wait for a green CI run, then deploy again."
             exit 1
           fi
 
@@ -65,7 +95,7 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
               -o HostKeyAlias=bantu-desa -o ConnectTimeout=20 -o ServerAliveInterval=30 \
-              "helpdesk_desapunggul@${VM_HOST}" "rag ${GITHUB_SHA}"
+              "helpdesk_desapunggul@${VM_HOST}" "rag ${DEPLOY_SHA}"
 
       - name: Public site answers from outside
         run: |
@@ -83,6 +113,7 @@ jobs:
         if: success()
         run: |
           {
-            echo "### Deployed ai-helpdesk-rag \`${GITHUB_SHA:0:7}\`"
+            echo "### Deployed ai-helpdesk-rag \`${DEPLOY_SHA:0:7}\`"
             echo "Live at https://bantudesa.dpdns.org — CI green, health checks passed."
+            echo "Trigger: ${TRIGGER}."
           } >> "$GITHUB_STEP_SUMMARY"
