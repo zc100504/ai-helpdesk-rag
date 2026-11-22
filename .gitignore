@@ -30,6 +30,9 @@ data/*_backup*.csv
 data/priority_training_data.csv
 # Local resolution docs (Drive upload not configured) + Drive download cache
 data/resolutions/
+# The cache mirrors Drive and the sync deletes files from it (2026-11-22):
+# tracked copies made the VM checkout "dirty" and the Deploy refused
+data/drive_cache/
 
 # Docker: credentials mounted into the container (docker-compose.yml)
 secrets/

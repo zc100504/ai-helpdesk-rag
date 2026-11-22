@@ -214,87 +214,15 @@ def _log_chunk_stats(filename: str, chunks: list[str]) -> None:
 
 
 # ── Single-PDF ingestion ──────────────────────────────────────────────────────
-
-def generate_english_summary(
-    text: str,
-    filename: str,
-    max_chars: int = 3000
-) -> str | None:
-    """
-    Use Gemini to generate an English summary
-    of an Indonesian document.
-    Called automatically during ingestion.
-    Returns English summary text or None if failed.
-    """
-    # Truncate text to avoid token limits
-    text_sample = text[:max_chars]
-    if len(text) > max_chars:
-        text_sample += "\n[... document continues ...]"
-
-    prompt = f"""You are a multilingual assistant
-helping create an English knowledge base for
-Desa Punggul village in Bali, Indonesia.
-
-The following is an Indonesian government document
-from the village: {filename}
-
-Indonesian document content:
-{text_sample}
-
-Task: Write a clear English summary of this
-document that covers:
-1. What this document is about (1-2 sentences)
-2. Key information residents or tourists need to know
-3. Any important rules, procedures, or contacts mentioned
-4. Any deadlines, amounts, or specific requirements
-
-Write in plain English suitable for international
-tourists and English-speaking visitors.
-Maximum 400 words. Be specific and factual.
-Only include information actually present in
-the document above."""
-
-    try:
-        gemini_url = (
-            f"https://generativelanguage.googleapis.com"
-            f"/v1beta/models/{os.getenv('GEMINI_MODEL') or 'gemini-3.5-flash-lite'}"
-            f":generateContent"   # same GEMINI_MODEL setting as rag_service
-        )
-        response = requests.post(
-            gemini_url,
-            headers=GEMINI_HEADERS,
-            json={
-                "contents": [{
-                    "parts": [{"text": prompt}]
-                }],
-                "generationConfig": {
-                    "temperature": 0.2,
-                    "maxOutputTokens": 600,
-                }
-            },
-            timeout=30
-        )
-        if response.status_code == 200:
-            summary = (response.json()
-                ['candidates'][0]
-                ['content']['parts'][0]['text']
-                .strip())
-            print(f"    [EN-SUMMARY] Generated "
-                  f"{len(summary)} chars for {filename}")
-            return summary
-        else:
-            print(f"    [EN-SUMMARY] Gemini error "
-                  f"{response.status_code} for {filename}")
-            return None
-    except Exception as e:
-        print(f"    [EN-SUMMARY] Failed for "
-              f"{filename}: {e}")
-        return None
-
+# Documents are indexed in their own language only. Until 2026-11-22 every new
+# document also got a Gemini-written English summary; English questions are
+# now translated to Indonesian before the search instead (rag_service.
+# translate_for_retrieval — experiment in test-results P3), so the summaries
+# were dropped: one Gemini call less per document and nothing to go stale.
 
 def _embed_and_store(doc_path: Path, text: str, chunks: list[str]) -> int:
     """
-    Embed + store a document's chunks, then its English summary chunks.
+    Embed + store a document's chunks (no English summary since 2026-11-22).
     Shared by PDF and Markdown ingestion. Returns chunks stored.
     """
     total_chunks = len(chunks)
@@ -321,41 +249,6 @@ def _embed_and_store(doc_path: Path, text: str, chunks: list[str]) -> int:
         except Exception as e:
             print(f"  Skipping chunk {i}: {e}")
             time.sleep(5)
-
-    # ── English summary (skip if already generated for this document) ────────
-    en_summary_name = f"{doc_path.stem}_english_summary.txt"
-    if chunk_exists(en_summary_name):
-        print(f"  [EN-SUMMARY] Already exists, skipping")
-    else:
-        print(f"  [EN-SUMMARY] Generating English summary for {doc_path.name}...")
-        en_summary = generate_english_summary(text, doc_path.name)
-
-        if en_summary:
-            time.sleep(2)  # Rate limit buffer
-
-            en_max_words = smart_chunk_size(en_summary)
-            en_chunks = chunk_text_plain(en_summary, en_max_words)
-
-            for j, en_chunk in enumerate(en_chunks):
-                en_embedding = get_embedding(en_chunk)
-                add_chunk(
-                    id=f"{doc_path.stem}_en_{j}",
-                    document=en_chunk,
-                    embedding=en_embedding,
-                    metadata={
-                        "file_name":     en_summary_name,
-                        "chunk_index":   j,
-                        "total_chunks":  len(en_chunks),
-                        "is_final_chunk": j == len(en_chunks) - 1,
-                        "source_file":   doc_path.name,
-                        "language":      "en",
-                        "is_summary":    True,
-                    }
-                )
-                time.sleep(1)
-            print(f"  [EN-SUMMARY] Ingested {len(en_chunks)} English chunks")
-        else:
-            print(f"  [EN-SUMMARY] Skipped - generation failed")
 
     return stored
 

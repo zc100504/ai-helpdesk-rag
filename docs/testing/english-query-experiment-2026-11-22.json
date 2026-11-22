@@ -1,0 +1,534 @@
+{
+ "summary_chunks": 14,
+ "threshold": 0.65,
+ "results": [
+  {
+   "id": "E1",
+   "question": "How do I get a certificate of domicile?",
+   "expected": "domicile letter procedure / requirements",
+   "translation": "Bagaimana cara saya mendapatkan surat keterangan domisili?",
+   "A": {
+    "confidence": 0.6227,
+    "answers": false,
+    "top3": [
+     "english_faq_summary.txt [EN summary]",
+     "TICKET-007_Kesehatan-dan-Kesejahteraan_2026-10-04.md [EN summary]",
+     "english_faq_summary.txt [EN summary]"
+    ],
+    "answer": "(below threshold → clarifying question)"
+   },
+   "B": {
+    "confidence": 0.5922,
+    "answers": false,
+    "top3": [
+     "TICKET-007_Kesehatan-dan-Kesejahteraan_2026-10-04.md",
+     "3. STANDAR PELAYANAN.pdf",
+     "TICKET-007_Kesehatan-dan-Kesejahteraan_2026-10-04.md"
+    ]
+   },
+   "C": {
+    "confidence": 0.5778,
+    "answers": false,
+    "top3": [
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf",
+     "TICKET-007_Kesehatan-dan-Kesejahteraan_2026-10-04.md"
+    ]
+   },
+   "D": {
+    "confidence": 0.5778,
+    "answers": false,
+    "top3": [
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf",
+     "TICKET-007_Kesehatan-dan-Kesejahteraan_2026-10-04.md"
+    ],
+    "answer": "(below threshold → clarifying question)"
+   }
+  },
+  {
+   "id": "E2",
+   "question": "What should tourists know about Desa Punggul?",
+   "expected": "general village info (vague on purpose)",
+   "translation": "Apa yang harus diketahui wisatawan tentang Desa Punggul?",
+   "A": {
+    "confidence": 0.7924,
+    "answers": true,
+    "top3": [
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]"
+    ],
+    "answer": "Based on the provided context, tourists should know the following information about Desa Punggul:\n\n1. Desa Punggul is located in Badung Regency, Bali, Indonesia, and operates as a Digital Village that welcomes international visitors and provides a helpdesk for information and services.\n2. The village office hours are Monday to Friday, from 8 am to 4 pm, with contact number 036117993304 and email ppidpungguljaya@gmail.com.\n3. For assistance outside office hours, tourists can submit a ticket through the helpdesk, and village staff will respond within 3 working days.\n4. Single-use plastics are restricted in the village, including plastic bags, styrofoam containers, and single-use plastic straws, with reusable alternatives encouraged.\n5. Visitors must follow waste management rules, which include source-based waste separation into organic, inorganic, and hazardous waste, as well as complying with traditional village waste regulations (Perarem) from Desa Adat Punggul.\n\nPlease note that the context does not provide other general tourist information such as local attractions, accommodation options, or transport schedules."
+   },
+   "B": {
+    "confidence": 0.689,
+    "answers": true,
+    "top3": [
+     "SK KESENIAN ADAT.pdf",
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf",
+     "SK KESENIAN ADAT.pdf"
+    ]
+   },
+   "C": {
+    "confidence": 0.7463,
+    "answers": true,
+    "top3": [
+     "3. STANDAR PELAYANAN.pdf",
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]"
+    ]
+   },
+   "D": {
+    "confidence": 0.6785,
+    "answers": true,
+    "top3": [
+     "3. STANDAR PELAYANAN.pdf",
+     "PERDES NO. 5 TAHUN 2025 TENTANG PERUBAHAN ATAS PERTURAN DESA NOMOR 7 TAHUN 2024 TENTANG APBDES TAHUN 2025.pdf",
+     "SK KESENIAN ADAT.pdf"
+    ],
+    "answer": "NOT_FOUND"
+   }
+  },
+  {
+   "id": "E3",
+   "question": "How is waste managed in the village?",
+   "expected": "Perdes 7/2025 + Perarem on waste",
+   "translation": "Bagaimana pengelolaan sampah di desa ini?",
+   "A": {
+    "confidence": 0.7137,
+    "answers": true,
+    "top3": [
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]"
+    ],
+    "answer": "Based on the context provided, waste is managed through the following rules and regulations:\n\n1. Source-based waste separation (including organic waste like food scraps and leaves, inorganic waste like plastic, paper, and metal, and hazardous waste like batteries and chemicals)\n2. Single-use plastic restrictions (restricting plastic bags, styrofoam containers, and single-use plastic straws, while encouraging alternatives such as reusable bags)\n3. Community responsibilities (requiring households to manage waste at source, participate in community cleaning programs, and comply with the village waste disposal schedule)\n4. Traditional village waste regulations (Perarem from the customary village Desa Adat Punggul) that apply alongside government regulations\n\nPlease note that the context does not provide specific details on the exact collection schedules or physical processing methods used beyond these rules."
+   },
+   "B": {
+    "confidence": 0.66,
+    "answers": true,
+    "top3": [
+     "PERDES NO 7 TAHUN 2025 TENTANG PENGELOLAAN SAMPAH DI DESA.pdf",
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf",
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf"
+    ]
+   },
+   "C": {
+    "confidence": 0.7177,
+    "answers": true,
+    "top3": [
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf",
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf",
+     "PERDES NO 7 TAHUN 2025 TENTANG PENGELOLAAN SAMPAH DI DESA.pdf"
+    ]
+   },
+   "D": {
+    "confidence": 0.7177,
+    "answers": true,
+    "top3": [
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf",
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf",
+     "PERDES NO 7 TAHUN 2025 TENTANG PENGELOLAAN SAMPAH DI DESA.pdf"
+    ],
+    "answer": "Based on the provided context, waste management in the village involves several methods, responsibilities, and stages. \n\nThe management of household waste and waste from construction activities is carried out by:\n\n1. Using items and/or packaging that can be recycled and are easily decomposed by natural processes.\n2. Limiting activities and consumption using single-use plastics, and limiting the generation of waste by not using single-use plastics.\n3. Providing at least 2 (two) types of proper trash bins to store sorted waste based on the type generated.\n4. Sorting and placing waste into containers based on the type produced.\n5. Independently processing organic waste using methods such as teba, modern teba, compost bins, maggot, or other standard models.\n6. Handing over valuable recyclable non-organic waste to the joint waste management unit and/or to the sekaa resik administrators in each banjar adat according to the set schedule.\n7. Limiting the practice of releasing religious offerings (*ngelarung upakara yadnya*) into the river to only the core parts of the offerings, and burning *ngaben* offering remnants directly in the cemetery (*setra*) under the supervision of village officials (*prajuru desa adat*).\n8. For construction waste specifically, managing remnants such as broken concrete, wood, stone, asbestos, and other construction waste independently or through special cooperation mechanisms with waste management providers.\n\nAdditionally, handling waste by the village government includes:\n\n1. Separation (sorting household waste according to type by providing organic and inorganic trash bins in residential areas, public facilities, social facilities, and other facilities).\n2. Collection (each household collects separated waste in front of their houses according to the transport schedule to be taken to TPS 3R).\n3. Transportation (transporting sorted waste from houses, commercial, industrial, and special areas, as well as public/social facilities to TPS 3R, which is the responsibility of the village government using transport equipment that meets environmental health, safety, comfort, and cleanliness requirements).\n4. Processing (modifying the characteristics, composition, and amount of waste).\n5. Final processing of waste.\n\nFor waste in public areas, it is managed through regular mutual cooperation (*gotong royong*) at least once a month, collaborating with businesses/institutions, and coordinating with the village waste management unit and related government agencies. \n\n*(Note: The provided context is incomplete regarding all specific details of final processing and some sub-articles, as the text cuts off.)*"
+   }
+  },
+  {
+   "id": "E4",
+   "question": "Do I have to separate household rubbish before throwing it away?",
+   "expected": "waste sorting rule",
+   "translation": "Apakah saya harus memilah sampah rumah tangga sebelum membuangnya?",
+   "A": {
+    "confidence": 0.6453,
+    "answers": false,
+    "top3": [
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf",
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]"
+    ],
+    "answer": "(below threshold → clarifying question)"
+   },
+   "B": {
+    "confidence": 0.6453,
+    "answers": false,
+    "top3": [
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf",
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf",
+     "PERDES NO 7 TAHUN 2025 TENTANG PENGELOLAAN SAMPAH DI DESA.pdf"
+    ]
+   },
+   "C": {
+    "confidence": 0.6892,
+    "answers": true,
+    "top3": [
+     "PERDES NO 7 TAHUN 2025 TENTANG PENGELOLAAN SAMPAH DI DESA.pdf",
+     "PERDES NO 7 TAHUN 2025 TENTANG PENGELOLAAN SAMPAH DI DESA.pdf",
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf"
+    ]
+   },
+   "D": {
+    "confidence": 0.6892,
+    "answers": true,
+    "top3": [
+     "PERDES NO 7 TAHUN 2025 TENTANG PENGELOLAAN SAMPAH DI DESA.pdf",
+     "PERDES NO 7 TAHUN 2025 TENTANG PENGELOLAAN SAMPAH DI DESA.pdf",
+     "Perarem Desa Adat Punggul Tentang Pengelolaan Sampah .pdf"
+    ],
+    "answer": "Yes, you are required to separate household rubbish based on its type. According to the context, household rubbish management must be carried out in the following ways:\n\n1. Using goods and/or packaging that can be recycled and easily decomposed by natural processes.\n2. Limiting waste generation by not using single-use plastics.\n3. Providing at least 2 (two) types of proper waste storage containers to store sorted waste based on its type.\n4. Sorting and containing waste based on its type.\n5. Processing organic waste independently using the teba or modern teba method, compost bins, maggots, and/or other standard models.\n6. Handing over valuable inorganic waste to the joint waste management unit and/or to the sekaa resik administrators in each banjar adat according to the determined schedule.\n7. Placing valueless inorganic waste and residual waste in their proper places to be collected by the waste management unit officers.\n\n(Note: The context does not explicitly mention any penalties for failing to separate household rubbish.)"
+   }
+  },
+  {
+   "id": "E5",
+   "question": "What is the Koperasi Merah Putih Punggul?",
+   "expected": "Perdesa 3/2025 cooperative",
+   "translation": "Apa itu Koperasi Merah Putih Punggul?",
+   "A": {
+    "confidence": 0.8091,
+    "answers": true,
+    "top3": [
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]",
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf"
+    ],
+    "answer": "Based on the provided context, Koperasi Merah Putih Punggul is a village cooperative open to village residents that aims to accommodate and develop the economic potential of the Desa Punggul community together based on the principles of mutual cooperation (gotong royong) and familial ties. \n\nThe context mentions that its specific purposes are to:\n\n1. Improve the economic and social welfare of its members in particular and the community of Desa Punggul in general.\n2. Build and develop the potential and economic capabilities of members and the community.\n3. Improve the living standards of the community through joint economic activities.\n4. Strengthen the economic resilience of the Desa Punggul community.\n\nThe context is missing information regarding additional operational details or specific membership requirements beyond contacting the village office for membership information."
+   },
+   "B": {
+    "confidence": 0.7509,
+    "answers": true,
+    "top3": [
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf",
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf",
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf"
+    ]
+   },
+   "C": {
+    "confidence": 0.7371,
+    "answers": true,
+    "top3": [
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf",
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf",
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf"
+    ]
+   },
+   "D": {
+    "confidence": 0.7371,
+    "answers": true,
+    "top3": [
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf",
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf",
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf"
+    ],
+    "answer": "Based on the context provided, Koperasi Merah Putih Punggul is an economic organization established to accommodate and develop the economic potential of the Punggul Village community together based on the principles of mutual cooperation and kinship. Its business activities and types of village businesses include:\n\n1. Village economic services such as service businesses, distribution of nine basic commodities (sembako), trade in agricultural products, as well as people's industry and crafts.\n2. Savings and loans.\n3. Procurement of goods and services.\n4. Production and marketing of agricultural products, crafts, or other micro, small, and medium enterprises (MSMEs).\n5. Other business activities relevant to the needs of members and village potential.\n\nPlease note that the context does not provide the full complete details of all internal regulations or complete history beyond its establishment, purpose, principles, formation, capital, membership, business activities, village government role, accountability, and dissolution."
+   }
+  },
+  {
+   "id": "E6",
+   "question": "How can I report a village official who abuses their authority?",
+   "expected": "tata-cara pengaduan document",
+   "translation": "Bagaimana cara melaporkan perangkat desa yang menyalahgunakan wewenangnya?",
+   "A": {
+    "confidence": 0.781,
+    "answers": true,
+    "top3": [
+     "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf [EN summary]",
+     "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf [EN summary]",
+     "english_faq_summary.txt [EN summary]"
+    ],
+    "answer": "To report a village official who abuses their authority, you can use the following channels and procedures:\n\n1. Social media channels, including the official Facebook page of Desa Punggul, Instagram (@desapunggul), and email (ppidpungguljaya@gmail.com)\n2. Complaint procedure, which involves preparing a written complaint with a clear description of the incident, including supporting evidence if available, and submitting it to the PPID (Information Management Officer)\n3. Village office contact, by calling the phone number 036117993304 or visiting the address at Desa Punggul, Badung, Bali\n4. Additional online channels such as the Community Complaint Management Team's Facebook, Instagram, and email accounts, or the village website at www.smartvillagepunggul.web.id\n\nPlease note that the context does not specify any deadlines, monetary amounts, or additional procedural requirements beyond using the listed contact methods and steps."
+   },
+   "B": {
+    "confidence": 0.6608,
+    "answers": true,
+    "top3": [
+     "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf",
+     "3. STANDAR PELAYANAN.pdf",
+     "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf"
+    ]
+   },
+   "C": {
+    "confidence": 0.738,
+    "answers": true,
+    "top3": [
+     "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf",
+     "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf [EN summary]",
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf"
+    ]
+   },
+   "D": {
+    "confidence": 0.6815,
+    "answers": true,
+    "top3": [
+     "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf",
+     "tata-cara-pengaduan-penyalahgunaan-wewenang-pejabat-badan-publik.pdf",
+     "PERDESA NOMOR 3 TAHUN 2025 TENTANG PEMBENTUKAN KOPERASI MERAH PUTIH PUNGGUL.pdf"
+    ],
+    "answer": "Based on the provided information, you can report the abuse of authority or violations by public officials through the following methods:\n\n1. Through Facebook, Instagram, and email of the Public Complaint Management Team.\n2. By calling the telephone number 036117993304.\n3. Through the official Facebook page of Desa Punggul.\n4. Through the email of PPID Desa Punggul at ppidpungguljaya@gmail.com.\n5. Through the official village website at www.smartvillagepunggul.web.id."
+   }
+  },
+  {
+   "id": "E7",
+   "question": "What are the minimum service standards at the village office?",
+   "expected": "Standar Pelayanan",
+   "translation": "Apa saja standar pelayanan minimum di kantor desa?",
+   "A": {
+    "confidence": 0.7552,
+    "answers": true,
+    "top3": [
+     "english_faq_summary.txt [EN summary]",
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf"
+    ],
+    "answer": "Based on the provided context, the exact details of the minimum service standards at the village office are not fully listed, but the context mentions that Desa Punggul has established service standards (Standar Pelayanan) for all village administrative services that define:\n\n1. Types of services available to residents\n2. Required documents for each service\n3. Processing time for each service type\n4. Rights and obligations of service recipients\n\nPlease note that the specific details defining the complete minimum service standards (such as service fees, responsible officials, and specific service procedures) are missing from the context."
+   },
+   "B": {
+    "confidence": 0.7552,
+    "answers": true,
+    "top3": [
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf"
+    ]
+   },
+   "C": {
+    "confidence": 0.7612,
+    "answers": true,
+    "top3": [
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf"
+    ]
+   },
+   "D": {
+    "confidence": 0.7612,
+    "answers": true,
+    "top3": [
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf"
+    ],
+    "answer": "Based on the provided context, the service standards (standar pelayanan) include:\n\n1. Types of services\n2. Service requirements\n3. Service processes/procedures\n4. Officials responsible for the service\n5. Service officers\n6. Required service time\n7. Service fees\n\nPlease note that the context does not provide a complete list of all specific minimum service standard types available at the village office, only the categories that make up the service standards."
+   }
+  },
+  {
+   "id": "E8",
+   "question": "What does the decision on anti-corruption traditional arts say?",
+   "expected": "SK Kesenian Adat",
+   "translation": "Apa isi keputusan tentang seni tradisional anti-korupsi?",
+   "A": {
+    "confidence": 0.7565,
+    "answers": true,
+    "top3": [
+     "SK KESENIAN ADAT.pdf [EN summary]",
+     "SK KESENIAN ADAT.pdf [EN summary]",
+     "SK KESENIAN ADAT.pdf"
+    ],
+    "answer": "Based on the provided context, the decision on the Anti-Corruption Traditional Arts of Desa Adat Punggul states that it is a formal decree issued by the *Bendesa Adat Punggul* (Traditional Village Head of Punggul) to protect the village's traditional customs, religion, and culture while preventing corruption, collusion, and nepotism within the traditional village environment. \n\nThe context is missing the complete details of all the specific rules, but it outlines the three official duties of the Anti-Corruption Traditional Arts group:\n\n1. Socialization: Helping to disseminate and spread information regarding anti-corruption programs within the Punggul Village area.\n2. Prevention: Preventing bribery attempts between those requesting services and those providing them within the traditional village environment that could lead to corrupt actions.\n3. Supervision: Monitoring service systems performed by the *Prejuru Desa Adat Punggul* (Traditional Village Leaders) and the community to detect any indications of corruption."
+   },
+   "B": {
+    "confidence": 0.7182,
+    "answers": true,
+    "top3": [
+     "SK KESENIAN ADAT.pdf",
+     "SK KESENIAN ADAT.pdf",
+     "SK KESENIAN ADAT.pdf"
+    ]
+   },
+   "C": {
+    "confidence": 0.7294,
+    "answers": true,
+    "top3": [
+     "SK KESENIAN ADAT.pdf",
+     "SK KESENIAN ADAT.pdf [EN summary]",
+     "SK KESENIAN ADAT.pdf [EN summary]"
+    ]
+   },
+   "D": {
+    "confidence": 0.7101,
+    "answers": true,
+    "top3": [
+     "SK KESENIAN ADAT.pdf",
+     "SK KESENIAN ADAT.pdf",
+     "3. RKP 2024.pdf"
+    ],
+    "answer": "Based on the provided context, the decision regarding the Anti-Corruption Traditional Arts of Desa Adat Punggul states that it has the following tasks:\n\n1. Participate in socializing and disseminating information related to anti-corruption programs in the Punggul Village area.\n2. Participate in preventing bribery efforts carried out by those requesting services.\n\nPlease note that the context is incomplete regarding any additional tasks or details beyond these points."
+   }
+  },
+  {
+   "id": "E9",
+   "question": "How much is the village budget (APBDes) for 2024?",
+   "expected": "APBDes 2024",
+   "translation": "Berapa besaran anggaran pendapatan dan belanja desa (APBDes) tahun 2024?",
+   "A": {
+    "confidence": 0.7188,
+    "answers": true,
+    "top3": [
+     "english_faq_summary.txt [EN summary]",
+     "APBDES TA 2024 INDUK.pdf",
+     "APBDES TA 2024 INDUK.pdf"
+    ],
+    "answer": "Based on the provided context, the total village budget (APBDes) for Desa Punggul for the 2024 fiscal year includes the following expenditure and revenue amounts:\n\n1. Total Village Income (Jumlah Pendapatan): Rp. 35.168.282.579,00\n2. Total Village Expenditure (Jumlah Belanja): Rp. 41.064.253.915,83\n3. Surplus/Deficit: Rp. (5.895.971.336,83)"
+   },
+   "B": {
+    "confidence": 0.7131,
+    "answers": true,
+    "top3": [
+     "APBDES TA 2024 INDUK.pdf",
+     "APBDES TA 2024 INDUK.pdf",
+     "PERKEL NOMOR 6 TAHUN 2025 TENTANG PERUBAHAN ATAS PERATURAN PERBEKEL PUNGGUL NOMOR 8 TAHUN 2024 TENTANG PENJABARAN APBDES T.A 202.pdf"
+    ]
+   },
+   "C": {
+    "confidence": 0.7211,
+    "answers": true,
+    "top3": [
+     "3. RKP 2024.pdf",
+     "APBDES TA 2024 INDUK.pdf",
+     "APBDES TA 2024 PERUBAHAN.pdf"
+    ]
+   },
+   "D": {
+    "confidence": 0.7211,
+    "answers": true,
+    "top3": [
+     "3. RKP 2024.pdf",
+     "APBDES TA 2024 INDUK.pdf",
+     "APBDES TA 2024 PERUBAHAN.pdf"
+    ],
+    "answer": "Based on the provided context, the village budget (APBDes) details for the 2024 fiscal year include both the initial breakdown and the changes in the village budget (Perubahan APB Desa). The details are as follows:\n\n1. Initial 2024 Budget (Penjabaran Anggaran Pendapatan dan Belanja Desa Tahun Anggaran 2024): Total Revenue is Rp. 35,168,282,579.00, Total Expenditure is Rp. 41,064,253,915.83, and Surplus/Deficit is Rp. (5,895,971,336.83).\n2. Amended 2024 Budget (Perubahan Anggaran Pendapatan dan Belanja Desa Punggul Tahun Anggaran 2024): Village Revenue is Rp. 38,994,919,132.06, Village Expenditure is Rp. 44,981,288,729.22, and Surplus/Deficit is Rp. (5,986,369,597.16)."
+   }
+  },
+  {
+   "id": "E10",
+   "question": "What is in the 2025 village government work plan (RKP)?",
+   "expected": "RKP / Perdes 4 or 8 of 2025",
+   "translation": "Apa isi RKP (Rencana Kerja Pemerintah) Desa tahun 2025?",
+   "A": {
+    "confidence": 0.731,
+    "answers": true,
+    "top3": [
+     "PERDES NOMOR 8 TAHUN 2025 TENTANG PERUBAHAN KEDUA ATAS PERATURAN DESA NOMOR 6 TAHUN 2024 TENTANG RKP TAHUN ANGGARAN 2025.pdf",
+     "PERDES NO. 4 TAHUN 2025 TENTANG PERATURAN DESA NOMOR 6 TAHUN 2024 TENTANG RKP DES TAHUN ANGGARAN 2025.pdf",
+     "PERDES NO. 4 TAHUN 2025 TENTANG PERATURAN DESA NOMOR 6 TAHUN 2024 TENTANG RKP DES TAHUN ANGGARAN 2025.pdf"
+    ],
+    "answer": "Based on the context, the 2025 Village Government Work Plan (RKP-Desa) is elaborated from Village Regulation Number 2 of Period 2024 concerning the Amendment to Village Regulation Number 07 of 2021 concerning the Medium-Term Development Plan of Punggul Village (RPJMDesa) for 2021-2027. However, the specific detailed contents or list of programs within the 2025 RKP-Desa are missing from the provided context."
+   },
+   "B": {
+    "confidence": 0.731,
+    "answers": true,
+    "top3": [
+     "PERDES NOMOR 8 TAHUN 2025 TENTANG PERUBAHAN KEDUA ATAS PERATURAN DESA NOMOR 6 TAHUN 2024 TENTANG RKP TAHUN ANGGARAN 2025.pdf",
+     "PERDES NO. 4 TAHUN 2025 TENTANG PERATURAN DESA NOMOR 6 TAHUN 2024 TENTANG RKP DES TAHUN ANGGARAN 2025.pdf",
+     "PERDES NO. 4 TAHUN 2025 TENTANG PERATURAN DESA NOMOR 6 TAHUN 2024 TENTANG RKP DES TAHUN ANGGARAN 2025.pdf"
+    ]
+   },
+   "C": {
+    "confidence": 0.7364,
+    "answers": true,
+    "top3": [
+     "3. RKP 2024.pdf",
+     "PERDES NO. 4 TAHUN 2025 TENTANG PERATURAN DESA NOMOR 6 TAHUN 2024 TENTANG RKP DES TAHUN ANGGARAN 2025.pdf",
+     "3. RKP 2024.pdf"
+    ]
+   },
+   "D": {
+    "confidence": 0.7364,
+    "answers": true,
+    "top3": [
+     "3. RKP 2024.pdf",
+     "PERDES NO. 4 TAHUN 2025 TENTANG PERATURAN DESA NOMOR 6 TAHUN 2024 TENTANG RKP DES TAHUN ANGGARAN 2025.pdf",
+     "3. RKP 2024.pdf"
+    ],
+    "answer": "Based on the provided context, the exact contents of the 2025 village government work plan (RKP) are not mentioned, although the context notes that after compiling the draft RKP-Desa in the village deliberation, the Perbekel issues the Village Regulation regarding the RKP-Desa for the Year 2025 in the form of the RKP-Desa Document."
+   }
+  },
+  {
+   "id": "N1",
+   "question": "Where can I rent a scooter near the village?",
+   "expected": "NOT in the documents",
+   "translation": "Di mana saya bisa menyewa skuter di dekat desa?",
+   "A": {
+    "confidence": 0.6956,
+    "answers": true,
+    "top3": [
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]"
+    ],
+    "answer": "NOT_FOUND"
+   },
+   "B": {
+    "confidence": 0.5724,
+    "answers": false,
+    "top3": [
+     "TICKET-007_Kesehatan-dan-Kesejahteraan_2026-10-04.md",
+     "3. STANDAR PELAYANAN.pdf",
+     "TICKET-007_Kesehatan-dan-Kesejahteraan_2026-10-04.md"
+    ]
+   },
+   "C": {
+    "confidence": 0.5807,
+    "answers": false,
+    "top3": [
+     "english_faq_summary.txt [EN summary]",
+     "3. RKP 2024.pdf",
+     "SK KESENIAN ADAT.pdf"
+    ]
+   },
+   "D": {
+    "confidence": 0.527,
+    "answers": false,
+    "top3": [
+     "3. RKP 2024.pdf",
+     "TICKET-007_Kesehatan-dan-Kesejahteraan_2026-10-04.md",
+     "3. STANDAR PELAYANAN.pdf"
+    ],
+    "answer": "(below threshold → clarifying question)"
+   }
+  },
+  {
+   "id": "N2",
+   "question": "What is the wifi password at the village hall?",
+   "expected": "NOT in the documents",
+   "translation": "Apa password wifi di balai desa?",
+   "A": {
+    "confidence": 0.6597,
+    "answers": true,
+    "top3": [
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]",
+     "english_faq_summary.txt [EN summary]"
+    ],
+    "answer": "NOT_FOUND"
+   },
+   "B": {
+    "confidence": 0.5518,
+    "answers": false,
+    "top3": [
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf",
+     "TICKET-007_Kesehatan-dan-Kesejahteraan_2026-10-04.md"
+    ]
+   },
+   "C": {
+    "confidence": 0.6315,
+    "answers": false,
+    "top3": [
+     "3. RKP 2024.pdf",
+     "english_faq_summary.txt [EN summary]",
+     "APBDES TA 2024 INDUK.pdf"
+    ]
+   },
+   "D": {
+    "confidence": 0.5951,
+    "answers": false,
+    "top3": [
+     "3. RKP 2024.pdf",
+     "3. STANDAR PELAYANAN.pdf",
+     "3. STANDAR PELAYANAN.pdf"
+    ],
+    "answer": "(below threshold → clarifying question)"
+   }
+  }
+ ]
+}

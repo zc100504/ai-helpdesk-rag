@@ -3,9 +3,10 @@
  FastAPI service: pytest
 ===============================================================================
 
-Latest run      : 2026-11-22 (run 12, tighter Drive-id pattern; run 11 = Drive
-                  mirror, deployed as 8c0d2c8)
-Result          : PASSED — 218 tests, 0 failed, 0 errors, 0 skipped
+Latest run      : 2026-11-22 (run 13, English questions translated before the
+                  search, no English summaries; run 12 = tighter Drive-id
+                  pattern; run 11 = Drive mirror, deployed as 8c0d2c8)
+Result          : PASSED — 224 tests, 0 failed, 0 errors, 0 skipped
 Duration        : 0.65 s inside pytest (about 50 s including importing the
                   ML libraries on startup)
 
@@ -365,6 +366,43 @@ Raw outputs
      questions at 0.68–0.80, plus the hand-made english_faq_summary.txt).
      Possible fix: a one-off backfill that generates the missing summaries
      (≈17 Gemini calls + embeddings — not on a demo / UAT day).
+     EXPERIMENT 2026-11-22 (evaluate/english_query_experiment.py, live KB:
+     17 Drive docs + english_faq_summary.txt, 14 English summary chunks;
+     raw results english-query-experiment-2026-11-22.json; ~36 Gemini
+     calls). 10 answerable English questions + 2 out-of-scope ones,
+     4 set-ups: A today (English query, summaries, BM25 0.3), B no
+     summaries, C query translated to Indonesian first (BM25 1.0), D
+     translated + no summaries. Answer = from the ORIGINAL English
+     question, so replies stay English.
+       Passes the 0.65 threshold (answerable, of 10): A 8, B 8, C 9, D 9
+       Out-of-scope wrongly above 0.65 (of 2):     A 2, B 0, C 0, D 0
+       (A's two came from the hand-made english_faq_summary.txt; Gemini
+       then said NOT_FOUND, so no wrong answer — one wasted call each)
+       Answers A vs D (judged by Claude, n small, one run): D better on
+       E4 sorting rule (A only clarified) and E7 service standards (A said
+       "not fully listed"); A better on E2 tourist info (only the FAQ has
+       it, D = NOT_FOUND) and E10 RKP 2025 (D's keyword match pulled
+       "RKP 2024"); same on E3 E5 E6 E8 E9; E1 domicile below threshold
+       in all four (0.58–0.62 — demo-data said 0.700 on 2026-11-11: the
+       domicile/KTP resolution documents it was answered from are no
+       longer in the KB, see demo-data.md).
+       In A the FAQ filled the top 3 for 5 of 12 questions, pushing out
+       the real document.
+     Verdict: translating the question helps a little (+1 answered,
+     no false confidence) and lets the summaries go; the hand-made FAQ is
+     the main source of noise but also the only source of general
+     tourist info. DECIDED + IMPLEMENTED 2026-11-22 (student: "do both"),
+     run 13, 224 tests, NOT COMMITTED: rag_service.translate_for_retrieval
+     (English questions only; search in Indonesian, answer from the
+     original English question; Gemini busy/empty → search in English as
+     before; 4th-turn report suggestion in English for English chats) +
+     ingest no longer generates English summaries (generate_english_
+     summary removed). +5 tests in test_rag_service.py. The hand-made FAQ
+     becomes an Indonesian Drive document: draft docs/kb/info-umum-desa-
+     punggul.md (unverified old-FAQ facts marked [PERIKSA] — office hours,
+     Instagram, cooperative membership). After deploy + the student's
+     check: upload it to Drive, sync, then delete english_faq_summary.txt
+     and the remaining *_english_summary.txt chunks from the live KB.
  P4  Retrain promotion tie rule: champion_challenger() promotes only when
      challenger test F1 > champion test F1 (strictly, weighted F1, both
      scored on the challenger's test set) — a tie keeps the current
@@ -393,4 +431,7 @@ Raw outputs
      match); test covers both names. Remaining non-Drive sources: "PERDES
      NO 1 … 2025.pdf" + "SK KESENIAN ADAT.pdf" (old copies of Drive
      documents — duplicates) and the hand-made english_faq_summary.txt
-     (kept on purpose).
+     (kept on purpose). The two duplicates were deleted on the live KB
+     the same day (student's OK, 6 + 4 chunks, Drive copies checked
+     first): KB = 17 Drive documents + english_faq_summary.txt, 260
+     chunks; "SK kesenian adat" still answered (Drive copy, 0.80).

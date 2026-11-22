@@ -368,6 +368,57 @@ def test_villager_sees_their_own_wording_not_the_rewrite(pipeline, monkeypatch):
     assert pipeline["answered"][0][0] == "syaratnya?"         # the answer prompt uses the original
 
 
+# ── English questions: search in Indonesian, answer in English (2026-11-22) ──
+
+def test_english_question_is_searched_in_indonesian_and_answered_from_the_original(pipeline, monkeypatch):
+    seen = []
+    monkeypatch.setattr(rag, "hybrid_retrieve", lambda m: seen.append(m) or (["dok"], [{}], 0.9))
+    fake = gemini(monkeypatch, '"Bagaimana cara mendapatkan surat keterangan domisili?"')
+
+    r = rag.query_knowledge_base("How do I get a certificate of domicile?", attempt=1)
+
+    assert seen == ["Bagaimana cara mendapatkan surat keterangan domisili?"]   # quotes stripped
+    assert pipeline["answered"][0][0] == "How do I get a certificate of domicile?"
+    assert r["answer"] == "Jawaban Sari"
+    assert "Bahasa Indonesia" in fake.prompts[0] and "How do I get a certificate" in fake.prompts[0]
+
+
+def test_indonesian_question_costs_no_translation_call(pipeline, monkeypatch):
+    seen = []
+    monkeypatch.setattr(rag, "hybrid_retrieve", lambda m: seen.append(m) or (["dok"], [{}], 0.9))
+
+    rag.query_knowledge_base("Bagaimana cara membuat surat domisili?", attempt=1)   # offline Gemini: any call fails
+
+    assert seen == ["Bagaimana cara membuat surat domisili?"]
+
+
+def test_a_busy_translation_falls_back_to_searching_in_english(pipeline, monkeypatch):
+    seen = []
+    monkeypatch.setattr(rag, "hybrid_retrieve", lambda m: seen.append(m) or (["dok"], [{}], 0.9))
+    gemini(monkeypatch, FakeResponse(429), FakeResponse(429))
+
+    r = rag.query_knowledge_base("How is waste managed in the village?", attempt=1)
+
+    assert seen == ["How is waste managed in the village?"]
+    assert r["answer"] == "Jawaban Sari"            # the villager still gets an answer
+
+
+def test_an_empty_translation_keeps_the_english_question(monkeypatch):
+    gemini(monkeypatch, "   ")
+
+    assert rag.translate_for_retrieval("What is the wifi password?") == "What is the wifi password?"
+
+
+def test_report_suggestion_is_in_english_for_an_english_chat(pipeline, monkeypatch):
+    pipeline["confidence"] = 0.4
+    gemini(monkeypatch, "Di mana saya bisa menyewa skuter?")
+
+    r = rag.query_knowledge_base("Where can I rent a scooter near the village?", attempt=4)
+
+    assert r["suggest_ticket"] is True
+    assert r["answer"].startswith("Sorry, I could not find the right answer.")
+
+
 # ── Answer generation ──────────────────────────────────────────────────────
 
 def test_english_question_gets_an_english_only_instruction(monkeypatch):

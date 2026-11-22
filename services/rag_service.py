@@ -341,6 +341,42 @@ def _detect_language(text: str) -> str:
     return "en" if en > id_ else "id"
 
 
+def translate_for_retrieval(question: str) -> str:
+    """
+    English question → Indonesian search query. The knowledge base is
+    Indonesian, so searching in Indonesian lets keyword search (BM25) work at
+    full weight and matches the documents directly. Only the SEARCH uses the
+    translation: Sari's answer is still written from the original English
+    question, so the reply stays English.
+
+    Chosen after the 2026-11-22 experiment (evaluate/english_query_
+    experiment.py, test-results P3): with translation and no English
+    summaries 9/10 answerable English questions passed the threshold (8/10
+    before) and 0/2 out-of-scope ones (2/2 before).
+
+    One short Gemini call. If Gemini is busy or fails, the English question
+    is searched as before — a translation must never block an answer.
+    """
+    prompt = ("Translate this question from a resident to Bahasa Indonesia, for searching "
+              "Indonesian village documents. Keep names, numbers and Indonesian terms. "
+              f"Reply with the translation only.\n\nQuestion: {question}")
+    payload = {"contents": [{"parts": [{"text": prompt}]}]}
+    try:
+        for attempt in range(2):
+            r = _post_gemini(GEMINI_URL, payload, timeout=8)
+            if _retry_later(r, attempt, attempts=2):
+                continue
+            r.raise_for_status()
+            translated = _gemini_text(r.json()).strip().strip('"').strip()
+            if translated:
+                print(f'  [TRANSLATE] "{question}" → "{translated}"')
+                return translated
+            break
+    except Exception as e:      # incl. GeminiBusy: search in English instead
+        print(f"  [TRANSLATE] skipped ({type(e).__name__}: {e}) — searching in English")
+    return question
+
+
 def _rrf_score(rank: int) -> float:
     return 1.0 / (rank + RRF_K)
 
@@ -736,9 +772,11 @@ def query_knowledge_base(
 def _answer_query(message: str, attempt: int, conversation_history: list):
     # ── 1. Resolve coreference — rewrite query if needed ─────────────────────
     resolved_message = resolve_coreference(message, conversation_history or [])
+    english = _detect_language(message) == "en"
 
-    # ── 2. Hybrid retrieval on the resolved query ─────────────────────────────
-    docs, metas, confidence = hybrid_retrieve(resolved_message)
+    # ── 2. Hybrid retrieval on the resolved query (in Indonesian) ─────────────
+    search_query = translate_for_retrieval(resolved_message) if english else resolved_message
+    docs, metas, confidence = hybrid_retrieve(search_query)
 
     context = "\n\n---\n\n".join(docs)
 
@@ -769,7 +807,9 @@ def _answer_query(message: str, attempt: int, conversation_history: list):
 
     if low:   # 4th low-confidence turn in a row
         return {
-            "answer":         "Maaf, saya tidak dapat menemukan jawaban yang tepat. Silakan ajukan tiket untuk bantuan lebih lanjut.",
+            "answer":         ("Sorry, I could not find the right answer. Please send a report so the village office can help you."
+                               if english else
+                               "Maaf, saya tidak dapat menemukan jawaban yang tepat. Silakan ajukan tiket untuk bantuan lebih lanjut."),
             "confidence":     confidence,
             "suggest_ticket": True,
             "clarification":  None,
