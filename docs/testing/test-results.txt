@@ -138,6 +138,20 @@ Run history
                                  resolution_TICKET-021.md removed (5 chunks)
                                  → B04 drain story = clarify ×3, report at
                                  message 4
+ 12   2026-11-22    218       0  Drive-id pattern tightened (25–60 chars,
+                                 digit + capital) after the first live sync
+                                 also pruned an old manual copy with a long
+                                 lowercase name; test covers both names
+ 13   2026-11-22    224       0  English questions translated to Indonesian
+                                 before the search (translate_for_retrieval),
+                                 English report-suggestion text, no more
+                                 English summaries at ingest; +5 tests.
+                                 Decided by the experiment under P3.
+                                 Deployed as de5b25d (with data/drive_cache
+                                 untracked)
+ 14   2026-11-22    225       0  Clarifying questions state the language
+                                 (English chats got Indonesian ones in the
+                                 live check); +1 test. Pushed as 8351af7
 
 Environment
 -----------
@@ -392,7 +406,7 @@ Raw outputs
      no false confidence) and lets the summaries go; the hand-made FAQ is
      the main source of noise but also the only source of general
      tourist info. DECIDED + IMPLEMENTED 2026-11-22 (student: "do both"),
-     run 13, 224 tests, NOT COMMITTED: rag_service.translate_for_retrieval
+     run 13, 224 tests (later deployed as de5b25d): rag_service.translate_for_retrieval
      (English questions only; search in Indonesian, answer from the
      original English question; Gemini busy/empty → search in English as
      before; 4th-turn report suggestion in English for English chats) +
@@ -416,7 +430,7 @@ Raw outputs
      desa buka?" 0.70 ANSWER. Replies 3–7 s.
      FOUND: the two clarifying questions came back in INDONESIAN for
      English questions (prompt only said "same language"). FIXED (run 14,
-     225 tests, NOT COMMITTED): get_clarification_question states the
+     225 tests, pushed as 8351af7): get_clarification_question states the
      language explicitly; the new prompt tried against live Gemini from
      the container: both clarifications in English.
  P4  Retrain promotion tie rule: champion_challenger() promotes only when
