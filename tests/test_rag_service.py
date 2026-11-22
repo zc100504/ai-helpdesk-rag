@@ -419,6 +419,17 @@ def test_report_suggestion_is_in_english_for_an_english_chat(pipeline, monkeypat
     assert r["answer"].startswith("Sorry, I could not find the right answer.")
 
 
+def test_clarifying_question_follows_the_villagers_language(monkeypatch):
+    # Live check 2026-11-22: English questions got Indonesian clarifications
+    fake = gemini(monkeypatch, "Which street is the light on?", "Di jalan mana lampunya?")
+
+    rag.get_clarification_question("How do I report a broken street light?", "konteks")
+    rag.get_clarification_question("Lampu jalan di depan rumah saya mati", "konteks")
+
+    assert fake.prompts[0].startswith("Write the question in English only.")
+    assert fake.prompts[1].startswith("Tulis pertanyaannya dalam Bahasa Indonesia.")
+
+
 # ── Answer generation ──────────────────────────────────────────────────────
 
 def test_english_question_gets_an_english_only_instruction(monkeypatch):

@@ -3,10 +3,10 @@
  FastAPI service: pytest
 ===============================================================================
 
-Latest run      : 2026-11-22 (run 13, English questions translated before the
-                  search, no English summaries; run 12 = tighter Drive-id
-                  pattern; run 11 = Drive mirror, deployed as 8c0d2c8)
-Result          : PASSED — 224 tests, 0 failed, 0 errors, 0 skipped
+Latest run      : 2026-11-22 (run 14, clarifying questions in the villager's
+                  language — not committed; run 13 = English questions
+                  translated before the search, live as de5b25d)
+Result          : PASSED — 225 tests, 0 failed, 0 errors, 0 skipped
 Duration        : 0.65 s inside pytest (about 50 s including importing the
                   ML libraries on startup)
 
@@ -403,6 +403,22 @@ Raw outputs
      Instagram, cooperative membership). After deploy + the student's
      check: upload it to Drive, sync, then delete english_faq_summary.txt
      and the remaining *_english_summary.txt chunks from the live KB.
+     LIVE 2026-11-22: run 13 deployed as de5b25d (10:28 UTC). "Info Umum
+     Desa Punggul.md" uploaded to the Drive KB folder (id 1dxncWNz…,
+     text/markdown), sync → indexed (5 chunks, no English summary made),
+     then the 14 English chunks deleted (english_faq_summary.txt 5 + three
+     old *_english_summary.txt 3 each) → KB = the 18 Drive documents, 251
+     chunks. Live check (6 questions, each English one translated first):
+     tourists 0.78 ANSWER from Info Umum; office hours 0.71 ANSWER
+     "Monday to Friday, 08.00–16.00 WITA"; rubbish sorting 0.69 ANSWER
+     (only a clarification before); broken street light 0.62 CLARIFY;
+     scooter rental 0.56 CLARIFY (out of scope, right); "Jam berapa kantor
+     desa buka?" 0.70 ANSWER. Replies 3–7 s.
+     FOUND: the two clarifying questions came back in INDONESIAN for
+     English questions (prompt only said "same language"). FIXED (run 14,
+     225 tests, NOT COMMITTED): get_clarification_question states the
+     language explicitly; the new prompt tried against live Gemini from
+     the container: both clarifications in English.
  P4  Retrain promotion tie rule: champion_challenger() promotes only when
      challenger test F1 > champion test F1 (strictly, weighted F1, both
      scored on the challenger's test set) — a tie keeps the current

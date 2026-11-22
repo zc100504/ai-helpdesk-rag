@@ -527,11 +527,19 @@ Answer:"""
 
 
 def get_clarification_question(original_question: str, context: str) -> str:
-    prompt = f"""You are a helpdesk assistant for Desa Punggul village.
+    # "in the same language" alone wasn't enough: live check 2026-11-22, two
+    # English questions got Indonesian clarifying questions. Say it plainly,
+    # the same way generate_answer does.
+    language = ("Write the question in English only."
+                if _detect_language(original_question) == "en"
+                else "Tulis pertanyaannya dalam Bahasa Indonesia.")
+    prompt = f"""{language}
+
+You are a helpdesk assistant for Desa Punggul village.
 A villager asked: "{original_question}"
 The retrieved context was not relevant enough to answer confidently.
 
-Generate ONE short clarifying question in the same language as the original question
+Generate ONE short clarifying question
 to help understand what the villager needs more specifically.
 Return only the question, nothing else."""
 
