@@ -152,6 +152,12 @@ Run history
  14   2026-11-22    225       0  Clarifying questions state the language
                                  (English chats got Indonesian ones in the
                                  live check); +1 test. Pushed as 8351af7
+ 15   2026-11-29    227       0  FINAL_N 3 -> 6 (six passages to Gemini);
+                                 test len(docs) == min(FINAL_N, KB size),
+                                 +2 tests (limit enforced, value 6). Chosen
+                                 on the 14 RAGAS questions, checked once on
+                                 15 frozen fresh ones: 9 -> 11 correct (P6).
+                                 Not deployed yet
 
 Environment
 -----------
@@ -438,6 +444,57 @@ Raw outputs
      scored on the challenger's test set) — a tie keeps the current
      champion. Not covered by a test. Retraining covers category and
      priority only; the PIC model (triage_model.joblib) is never retrained.
+ P6  FAQ correct rate (Objective 5, target >= 80%) — re-run 2026-11-29
+     ~09:50 UTC on the LIVE /query (Laravel bypassed: nothing stored),
+     the 14 RAGAS questions + reference answers (evaluate/
+     ragas_per_question.csv, 23 Aug 2026), each a fresh first message.
+     Rule fixed BEFORE the run: correct = every fact of the reference and
+     nothing contradicting it; partly = some facts, nothing wrong; not
+     answered = clarifying question / not found / report suggestion;
+     wrong = contradicts the reference. Only "correct" counts.
+       Live 29 Nov: correct 8 (Q1-5, Q12-14), partly 2 (Q7 role without
+       the name, Q11 2 of 3 tasks), not answered 3 (Q6 + Q8 clarified at
+       0.64, Q9 "not available"), wrong 1 (Q10 gave Rp 38.99 bn / 35.17
+       bn from other 2024 budget versions, reference Rp 32.98 bn)
+       → 8 of 14 = 57 % (correct or partly: 10 of 14 = 71 %)
+       Same rule on the 23 Aug answers: correct 10, partly 3 (Q7, Q8,
+       Q11), not answered 1 (Q6) → 10 of 14 = 71 % (13 of 14 = 93 %)
+       → TARGET NOT MET in either run under the strict rule.
+     Cause (checked in the live KB, read-only): the missing facts ARE
+     still indexed (24 Maret 2025: 2 chunks, Rp 32.979.339.581: 2,
+     16 September 2025: 1, BPD: 36) — retrieval puts other passages in
+     the top 3, or the score lands just under 0.65. Only Q7's name
+     (Wedastra) is no longer in the SK document's chunks. The 22 Nov
+     change to the Drive mirror (old manual PERDES / SK copies removed,
+     Info Umum added) is the likely reason Q8-Q10 got worse.
+     Response times 2.1-7.0 s (mean 3.5 s). ~14 Gemini calls. Raw
+     answers + verdicts: faq-rerun-2026-11-29.json. Verdicts by Claude,
+     to be checked by the student. Possible improvements (not done):
+     more passages for the answer (FINAL_N 3 -> 5), date / number-aware
+     chunks, a budget-version note in Info Umum.
+     FOLLOW-UP 2026-11-29 (student: "try to meet it, 15 fresh questions"):
+     1. 15 FRESH questions + references written from the live KB chunks
+        (7 documents; old 14 topics, demo questions and resolution docs
+        avoided) and FROZEN before any change: faq-fresh-set-2026-11-29.json
+        (10:00:29 UTC, sha256 f074a3ae…).
+     2. Diagnosis on the OLD 14 only: the answer passage fused at rank
+        5-6 for Q6, Q10, Q11 (Q9 not in the top 10); Q6/Q8's 0.64 was
+        Gemini's NOT_FOUND, not a low search score. One change chosen:
+        FINAL_N 3 -> 6. Old 14 with FINAL_N=6: 11 of 14 (79 %).
+     3. Fresh 15 scored ONCE per version (in-process, nothing stored):
+        top-3 (current) 9 of 15 = 60 %; top-6 11 of 15 = 73 %
+        (+F5 date, +F9 BPD; F14 partly -> wrong: answered from another
+        list in the same regulation). Still not answered with top-6: F3,
+        F8, F13 = clarifying questions, best search score 0.615-0.649,
+        just under the 0.65 threshold — not changed (only evidence would
+        be the held-out set itself).
+     → Objective 5 still NOT MET (73 % on held-out questions). FINAL_N=6
+     kept as a genuine improvement (run 15). Raw answers + verdicts:
+     faq-eval-top6-2026-11-29.json. Note: the KB now also holds 3
+     resolution documents from the 2026-11-27 demo (257 chunks, 21
+     sources) — not used by any question; the drain one is still to be
+     removed.
+
  P5  A document removed from the Drive folder stays in the knowledge base:
      sync_drive_documents() only downloads and ingest only adds — nothing
      deletes chunks whose source is no longer in Drive (nor the cached
@@ -465,3 +522,8 @@ Raw outputs
      the same day (student's OK, 6 + 4 chunks, Drive copies checked
      first): KB = 17 Drive documents + english_faq_summary.txt, 260
      chunks; "SK kesenian adat" still answered (Drive copy, 0.80).
+     PROVEN END TO END 2026-11-23 (Laravel UAT run 3, OBS-6 + G09): a
+     resolved report's summary was uploaded to Drive Resolutions/2026-11/;
+     the student deleted it in Drive and pressed "Perbarui Referensi
+     Sari" → "Referensi Sari sudah sama dengan Google Drive (18 dokumen).
+     Perubahan: 1 dokumen dihapus".

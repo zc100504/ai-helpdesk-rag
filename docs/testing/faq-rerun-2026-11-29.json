@@ -1,0 +1,148 @@
+{
+ "date": "2026-11-29T09:5x UTC",
+ "system": "live rag /query (Laravel bypassed, nothing stored), each question a fresh first message, attempt 1",
+ "rule": "correct = every fact in the reference answer and nothing contradicting it; partly = some facts, nothing wrong; not answered = clarifying question / not-found / report suggestion; wrong = contradicts the reference. Only 'correct' counts towards the 80% target. Judged by reading each answer against its reference (Claude, checked by the student).",
+ "questions_source": "evaluate/ragas_per_question.csv (the 14 RAGAS questions + references, 23 Aug 2026)",
+ "results": [
+  {
+   "id": "Q1",
+   "question": "berapa nomor telepon untuk melakukan pengaduan di Desa Punggul?",
+   "reference": "Nomor telepon untuk pengaduan di Desa Punggul adalah 036117993304.",
+   "response": "Halo! Nomor telepon yang dapat dihubungi untuk melakukan pengaduan di Desa Punggul adalah:\n\n1. 036117993304",
+   "confidence": 0.8238,
+   "seconds": 2.99,
+   "verdict": "correct",
+   "august_verdict": "correct"
+  },
+  {
+   "id": "Q2",
+   "question": "apa email PPID Desa Punggul?",
+   "reference": "Email PPID Desa Punggul adalah ppidpungguljaya@gmail.com.",
+   "response": "Email PPID Desa Punggul adalah ppidpungguljaya@gmail.com.",
+   "confidence": 0.7907,
+   "seconds": 2.27,
+   "verdict": "correct",
+   "august_verdict": "correct"
+  },
+  {
+   "id": "Q3",
+   "question": "apa website resmi Desa Punggul?",
+   "reference": "Website resmi Desa Punggul adalah www.smartvillagepunggul.web.id.",
+   "response": "Situs web resmi Desa Punggul adalah:\n\n1. www.smartvillagepunggul.web.id",
+   "confidence": 0.8145,
+   "seconds": 2.07,
+   "verdict": "correct",
+   "august_verdict": "correct"
+  },
+  {
+   "id": "Q4",
+   "question": "siapa atasan PPID Desa Punggul?",
+   "reference": "Atasan PPID Desa Punggul adalah Kadek Sukarma, SM.",
+   "response": "Atasan PPID Desa Punggul adalah Kadek Sukarma, SM.",
+   "confidence": 0.7935,
+   "seconds": 2.97,
+   "verdict": "correct",
+   "august_verdict": "correct"
+  },
+  {
+   "id": "Q5",
+   "question": "berapa nomor surat keputusan Kesenian Adat Antikorupsi?",
+   "reference": "Nomor surat keputusan adalah 200.1.4.4/31/B Adat/Pgl/2025.",
+   "response": "Halo! Berdasarkan konteks yang tersedia, nomor surat keputusan Kesenian Adat Antikorupsi adalah NOMOR : 200.1.4.4/31/B Adat/Pgl/2025. \n\nNamun, informasi yang hilang adalah rincian lengkap mengenai isi keseluruhan surat keputusan tersebut selain hal-hal yang tercantum pada diktum dan bagian konsiderans.",
+   "confidence": 0.7863,
+   "seconds": 2.11,
+   "verdict": "correct",
+   "august_verdict": "correct"
+  },
+  {
+   "id": "Q6",
+   "question": "kapan Keputusan Kesenian Adat Antikorupsi ditetapkan?",
+   "reference": "Keputusan ditetapkan pada tanggal 16 September 2025.",
+   "response": "Bisa dispesifikasikan lagi, apakah yang Anda maksud adalah Surat Keputusan (SK) atau jadwal kegiatan Kesenian Adat Antikorupsi tersebut?",
+   "confidence": 0.64,
+   "seconds": 4.28,
+   "verdict": "not answered (clarifying question)",
+   "august_verdict": "not answered"
+  },
+  {
+   "id": "Q7",
+   "question": "siapa yang menandatangani Surat Keputusan Kesenian Adat?",
+   "reference": "Surat Keputusan ditandatangani oleh I Gusti Ngurah Ketut Wedastra selaku Bendesa Adat Punggul.",
+   "response": "Berdasarkan konteks yang tersedia, yang menetapkan dan menandatangani Surat Keputusan tentang Kesenian Adat Antikorupsi Desa Adat Punggul adalah Bendesa Adat Punggul. Namun, konteks tidak menyebutkan nama lengkap atau tanda tangan spesifik dari pejabat yang menjabat sebagai Bendesa Adat Punggul tersebut.",
+   "confidence": 0.7105,
+   "seconds": 6.96,
+   "verdict": "partly (role, no name)",
+   "august_verdict": "partly (role, no name)"
+  },
+  {
+   "id": "Q8",
+   "question": "siapa yang mengesahkan Peraturan Desa Nomor 1 Tahun 2025?",
+   "reference": "Peraturan Desa disahkan bersama oleh Badan Permusyawaratan Desa Punggul dan Perbekel Punggul.",
+   "response": "Maaf, apakah yang Anda maksud adalah pihak yang menandatangani atau lembaga yang menyetujui Peraturan Desa tersebut?",
+   "confidence": 0.64,
+   "seconds": 5.05,
+   "verdict": "not answered (clarifying question)",
+   "august_verdict": "partly (Perbekel only)"
+  },
+  {
+   "id": "Q9",
+   "question": "kapan Peraturan Desa Punggul Nomor 1 Tahun 2025 ditetapkan?",
+   "reference": "Peraturan Desa ditetapkan pada tanggal 24 Maret 2025.",
+   "response": "Berdasarkan konteks yang diberikan, informasi mengenai tanggal atau kapan Peraturan Desa Punggul Nomor 1 Tahun 2025 ditetapkan belum tersedia.",
+   "confidence": 0.789,
+   "seconds": 4.13,
+   "verdict": "not answered (said not available)",
+   "august_verdict": "correct"
+  },
+  {
+   "id": "Q10",
+   "question": "berapa pendapatan Desa Punggul tahun anggaran 2024?",
+   "reference": "Pendapatan Desa Punggul Tahun Anggaran 2024 adalah Rp. 32.979.339.581,30.",
+   "response": "Berdasarkan dokumen tersebut, perincian Pendapatan Desa Punggul Tahun Anggaran 2024 mencakup beberapa data sebagai berikut:\n\n1. Pendapatan Desa dalam Rancangan Perubahan APB Desa Tahun Anggaran 2024 adalah Rp. 38.994.919.132,06\n2. Jumlah Pendapatan dalam Penjabaran APB Desa Tahun Anggaran 2024 adalah Rp. 35.168.282.579,00 (yang terdiri dari Pendapatan Asli Desa sebesar Rp. 32.000.000,00, Transfer sebesar Rp. 35.124.282.579,00, dan Lain-lain Pendapatan yang sah sebesar Rp. 12.000.000,00)",
+   "confidence": 0.8011,
+   "seconds": 2.64,
+   "verdict": "wrong (figures from other budget versions, not the reference)",
+   "august_verdict": "correct"
+  },
+  {
+   "id": "Q11",
+   "question": "apa tugas Kesenian Adat Antikorupsi Desa Punggul?",
+   "reference": "Tugas Kesenian Adat Antikorupsi adalah: (a) mensosialisasikan program antikorupsi, (b) mencegah upaya penyuapan di lingkungan Desa Adat Punggul, (c) mengawasi sistem pelayanan Prejuru Desa Adat Punggul yang mengarah pada indikasi korupsi.",
+   "response": "Halo! Berikut adalah tugas Kesenian Adat Antikorupsi Desa Punggul berdasarkan informasi yang ada:\n\n1. Ikut mensosialisasikan dan menyebarluaskan informasi terkait program antikorupsi di wilayah Desa Punggul\n2. Ikut mencegah upaya penyuapan yang dilakukan oleh yang meminta pelayanan\n\nNamun, informasi yang tersedia belum lengkap karena teks terpotong dan tidak mencantumkan seluruh tugas secara keseluruhan.",
+   "confidence": 0.8068,
+   "seconds": 3.33,
+   "verdict": "partly (2 of 3 tasks)",
+   "august_verdict": "partly (2 of 3 tasks)"
+  },
+  {
+   "id": "Q12",
+   "question": "bagaimana cara melaporkan pelanggaran pejabat desa?",
+   "reference": "Pengaduan dapat dilakukan melalui: (1) Facebook, Instagram dan email Tim Pengelola, (2) nomor telepon 036117993304, (3) halaman Facebook resmi Desa Punggul, (4) email ppidpungguljaya@gmail.com, (5) website www.smartvillagepunggul.web.id.",
+   "response": "Halo! Berikut adalah cara melaporkan pelanggaran atau penyalahgunaan wewenang oleh pejabat desa berdasarkan informasi yang tersedia:\n\nBagi warga yang ingin melakukan pengaduan, dapat melalui saluran resmi Tim Pengelola Pengaduan Masyarakat dengan cara:\n\n1. Melalui media sosial (Facebook dan Instagram) serta email Tim Pengelola Pengaduan Masyarakat.\n2. Melalui nomor telepon 036117993304.\n3. Melalui halaman Facebook resmi Desa Punggul.\n4. Melalui email PPID Desa Punggul di ppidpungguljaya@gmail.com.\n5. Melalui situs web resmi Desa di www.smartvillagepunggul.web.id.\n6. Bagi warga yang tidak memakai internet dapat datang langsung ke kantor desa; petugas akan mencatat laporannya di Bantu Desa.\n\nInformasi yang tidak ada dalam konteks: Prosedur atau tahapan lanjutan secara detail setelah laporan tersebut diterima oleh petugas (namun informasi mengenai saluran dan tempat pengaduan sudah lengkap).",
+   "confidence": 0.689,
+   "seconds": 3.57,
+   "verdict": "correct",
+   "august_verdict": "correct"
+  },
+  {
+   "id": "Q13",
+   "question": "apa saja bidang belanja Desa Punggul tahun 2024?",
+   "reference": "Bidang belanja meliputi: Penyelenggaraan Pemerintah Desa, Pelaksanaan Pembangunan Desa, Pembinaan Kemasyarakatan, Pemberdayaan Masyarakat, dan Penanggulangan Bencana Darurat dan Mendesak.",
+   "response": "Berdasarkan dokumen yang tersedia, rincian bidang belanja Desa Punggul Tahun Anggaran 2024 terdiri dari:\n\n1. Bidang Penyelenggaraan Pemerintah Desa\n2. Bidang Pelaksanaan Pembangunan Desa (atau Bidang Pembangunan)\n3. Bidang Pembinaan Kemasyarakatan\n4. Bidang Pemberdayaan Masyarakat\n5. Bidang Penanggulangan Bencana, Darurat Dan Mendesak Desa",
+   "confidence": 0.7849,
+   "seconds": 2.64,
+   "verdict": "correct",
+   "august_verdict": "correct"
+  },
+  {
+   "id": "Q14",
+   "question": "mengapa Desa Adat Punggul membentuk Kesenian Adat Antikorupsi?",
+   "reference": "Kesenian Adat Antikorupsi dibentuk dalam rangka mencegah terjadinya praktek korupsi, kolusi dan nepotisme di lingkungan Desa Adat Punggul.",
+   "response": "Berdasarkan informasi yang ada, Desa Adat Punggul membentuk Kesenian Adat Antikorupsi dengan pertimbangan sebagai berikut:\n\n1. Desa Adat di Bali merupakan warisan leluhur lelangit Bali dan merupakan wadah dari adat, agama, tradisi, seni dan budaya serta kearifan lokal Bali yang harus dijaga kesuciannya dengan baik.\n2. Dalam rangka mencegah terjadinya praktek-praktek korupsi, kolusi, dan nepotisme di lingkungan Desa Adat Punggul.\n\nNamun, informasi mengenai rincian lengkap atau seluruh pertimbangan selain poin-poin di atas tidak lengkap dalam teks yang tersedia.",
+   "confidence": 0.8099,
+   "seconds": 3.39,
+   "verdict": "correct",
+   "august_verdict": "correct"
+  }
+ ]
+}

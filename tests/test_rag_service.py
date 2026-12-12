@@ -214,9 +214,23 @@ def test_confidence_comes_from_the_closest_vector_match(knowledge_base):
 def test_keyword_matches_are_added_even_when_vector_search_missed_them(knowledge_base):
     docs, metas, _ = rag.hybrid_retrieve("syarat untuk membuat kartu keluarga")   # Indonesian
 
-    assert len(docs) == rag.FINAL_N
+    assert len(docs) == min(rag.FINAL_N, len(DOCS))   # the 4-chunk KB is smaller than FINAL_N
     assert DOCS["kk"] in docs   # only BM25 found it
     assert {"file_name": "kk.pdf"} in metas
+
+
+def test_the_llm_gets_at_most_final_n_chunks(knowledge_base, monkeypatch):
+    monkeypatch.setattr(rag, "FINAL_N", 2)
+
+    docs, metas, _ = rag.hybrid_retrieve("syarat untuk membuat kartu keluarga")
+
+    assert len(docs) == len(metas) == 2
+
+
+def test_six_chunks_go_to_the_llm():
+    # Raised from 3 on 2026-11-29: the answer passage often fused at rank 5-6
+    # (test-results P6, faq-fresh-set-2026-11-29.json)
+    assert rag.FINAL_N == 6
 
 
 def test_english_queries_lean_on_vector_search(knowledge_base):

@@ -1,0 +1,98 @@
+{
+ "frozen_at": "2026-11-29T10:00:29Z",
+ "purpose": "Held-out test set for Objective 5 (FAQ correct rate >= 80%). Written and frozen BEFORE any change to Sari; never used to tune her.",
+ "written_from": "the live knowledge-base chunks (read-only export, 2026-11-29); topics of the 14 RAGAS questions, the demo questions and the resolution documents avoided",
+ "rule": "correct = every fact in the reference answer and nothing contradicting it; partly = some facts, nothing wrong; not answered = clarifying question / not found / report suggestion; wrong = contradicts the reference. Only 'correct' counts.",
+ "questions": [
+  {
+   "id": "F1",
+   "question": "Berapa lama target penyelesaian laporan dengan prioritas tinggi?",
+   "reference": "Laporan prioritas tinggi ditargetkan selesai dalam 3 hari.",
+   "source": "Info Umum Desa Punggul (1dxncWNz…)"
+  },
+  {
+   "id": "F2",
+   "question": "Apa akun Instagram resmi Desa Punggul?",
+   "reference": "Instagram resmi Desa Punggul adalah @desa_punggul.",
+   "source": "Info Umum Desa Punggul"
+  },
+  {
+   "id": "F3",
+   "question": "Saya tidak punya internet, bagaimana cara saya melapor masalah?",
+   "reference": "Warga yang tidak memakai internet dapat datang langsung ke kantor desa; petugas akan mencatat laporannya di Bantu Desa.",
+   "source": "Info Umum Desa Punggul"
+  },
+  {
+   "id": "F4",
+   "question": "Usaha apa saja yang boleh dijalankan Koperasi Merah Putih Punggul?",
+   "reference": "Simpan pinjam; pengadaan barang dan jasa; usaha produksi dan pemasaran hasil pertanian, kerajinan, atau UMKM lainnya; dan kegiatan usaha lain yang relevan dengan kebutuhan anggota dan potensi desa.",
+   "source": "Perdes Punggul 3/2025 Pasal 9 (1UvQUa62…)"
+  },
+  {
+   "id": "F5",
+   "question": "Kapan Peraturan Desa tentang pembentukan Koperasi Merah Putih Punggul ditetapkan?",
+   "reference": "Ditetapkan di Punggul pada tanggal 7 Mei 2025.",
+   "source": "Perdes Punggul 3/2025"
+  },
+  {
+   "id": "F6",
+   "question": "Koperasi Merah Putih dibentuk berdasarkan instruksi apa?",
+   "reference": "Instruksi Presiden Republik Indonesia Nomor 9 Tahun 2025 tentang Percepatan Pembentukan Koperasi Desa/Kelurahan Merah Putih.",
+   "source": "Perdes Punggul 3/2025, Menimbang a"
+  },
+  {
+   "id": "F7",
+   "question": "Berapa penyertaan modal Pemerintah Desa Punggul kepada BUMDes tahun 2025?",
+   "reference": "Rp 266.716.313,94.",
+   "source": "Perdes Punggul 2/2025 Pasal 4 (1HAoyyiN…)"
+  },
+  {
+   "id": "F8",
+   "question": "Apakah boleh membuang sampah ke sungai atau got?",
+   "reference": "Tidak. Setiap orang, rumah tangga, lembaga/badan dan pelaku usaha dilarang membuang sampah di sungai dan di saluran irigasi/got.",
+   "source": "Perdes Punggul 7/2025 Pasal 37 (1n-7Y_Fs…)"
+  },
+  {
+   "id": "F9",
+   "question": "Siapa yang mengawasi pelaksanaan peraturan desa tentang pengelolaan sampah?",
+   "reference": "Pengawasan dilaksanakan oleh Badan Permusyawaratan Desa (BPD).",
+   "source": "Perdes Punggul 7/2025 Pasal 41"
+  },
+  {
+   "id": "F10",
+   "question": "Kalau tetangga mencampur sampah organik dan non-organik, saya lapor ke siapa?",
+   "reference": "Pelanggaran ringan seperti mencampur sampah organik dan non-organik disampaikan kepada manajer unit pengelola sampah.",
+   "source": "Perdes Punggul 7/2025 Pasal 23"
+  },
+  {
+   "id": "F11",
+   "question": "Menurut pararem desa adat, berapa jenis tempat sampah yang harus disediakan di rumah?",
+   "reference": "Paling sedikit 2 (dua) jenis tempat sampah, untuk menyimpan sampah terpilah berdasarkan jenisnya.",
+   "source": "Pararem Desa Adat Punggul 1/2025 (1OeNfLag…)"
+  },
+  {
+   "id": "F12",
+   "question": "Plastik sekali pakai apa saja yang dibatasi di Desa Adat Punggul?",
+   "reference": "Kantong plastik, polysterina (styrofoam), sedotan plastik, dan kemasan plastik jajan/nasi.",
+   "source": "Pararem Desa Adat Punggul 1/2025"
+  },
+  {
+   "id": "F13",
+   "question": "Berapa lama Bandesa menyelesaikan laporan pelanggaran sampah?",
+   "reference": "Paling lambat 7 (tujuh) hari sejak pengaduan diterima.",
+   "source": "Pararem Desa Adat Punggul 1/2025 Pasal 27"
+  },
+  {
+   "id": "F14",
+   "question": "Apa saja yang termasuk Standar Pelayanan Minimal Desa Punggul?",
+   "reference": "Penyediaan dan penyebaran informasi pelayanan; penyediaan data dan informasi kependudukan dan pertanahan; pemberian surat keterangan; penyederhanaan pelayanan; dan pengaduan masyarakat.",
+   "source": "Perdes Punggul 19/2019 Pasal 5 (1X0hCNd4…)"
+  },
+  {
+   "id": "F15",
+   "question": "Berapa jumlah belanja Desa Punggul tahun 2025 setelah perubahan anggaran?",
+   "reference": "Rp 38.960.060.149,31.",
+   "source": "Perdes Punggul 5/2025 (perubahan APBDes 2025) (1E9lnazd…)"
+  }
+ ]
+}

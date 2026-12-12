@@ -16,9 +16,10 @@ the Desa Punggul Helpdesk system:
   with RRF fusion using Supabase pgvector
 - **ML Triage** — ticket classification (category, priority, PIC
   recommendation) with fine-tuned IndoBERT, retrainable from the admin page
-- **Google Drive Sync** — Automatic knowledge base
-  ingestion with English summary generation; resolved tickets become
-  knowledge-base documents
+- **Google Drive Sync** — the knowledge base mirrors the Drive folder
+  (new files added, edited ones re-read, removed ones deleted); resolved
+  tickets become knowledge-base documents in Drive. English questions are
+  translated into an Indonesian search query before retrieval
 - **RAGAS Evaluation** — Automated RAG quality
   assessment (14/14 question coverage)
 
@@ -38,7 +39,7 @@ FastAPI Service (this repo)
 ├── /retrain      → background retrain from approved/overridden tickets
 └── /sync-drive   → Google Drive → pgvector
     ↓
-Supabase pgvector (~270 chunks, 24 documents incl. resolutions + English summaries)
+Supabase pgvector (251 chunks = the 18 documents in the Drive folder, 2026-11-22)
 Google Drive (Desa Punggul Knowledge Base)
 Google Gemini API (LLM + Embeddings)
 ```
@@ -194,13 +195,14 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-211 pytest tests (Gemini, Supabase and Drive faked) — results in
+225 pytest tests (Gemini, Supabase and Drive faked) — results in
 `docs/testing/test-results.txt`.
 
 - **CI** (`.github/workflows/ci.yml`, runs by itself on every push):
   pytest + Docker image build. Never deploys.
-- **CD** (`.github/workflows/deploy.yml`, runs only when someone presses
-  **Actions → Deploy → Run workflow** on `main`):
+- **CD** (`.github/workflows/deploy.yml`) — the **Actions → Deploy → Run
+  workflow** button on `main`, plus an automatic deploy after green CI on
+  `main` while the repository variable `AUTO_DEPLOY` is `true`:
   1. stops unless CI passed on that exact commit;
   2. connects to the VM with a deploy key that can only run
      `/opt/bantu-desa/deploy.sh` and sends `rag <commit>`;

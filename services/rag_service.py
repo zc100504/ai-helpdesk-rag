@@ -16,7 +16,12 @@ GEMINI_KEY  = os.getenv("GEMINI_API_KEY")
 THRESHOLD   = 0.65
 RRF_K       = 60    # RRF constant — 60 is the standard value
 RETRIEVE_N  = 10    # candidates fetched from each retriever before RRF fusion
-FINAL_N     = 3     # top chunks passed to the LLM after fusion
+# Top chunks passed to the LLM after fusion. Was 3; raised to 6 on 2026-11-29
+# (test-results P6): in the 14 predefined questions the passage holding the
+# answer often fused at rank 5-6, so Gemini answered "not found". Chosen on
+# those 14 only, then checked once on a frozen held-out set of 15 fresh
+# questions: correct 9 -> 11 of 15 (docs/testing/faq-fresh-set-2026-11-29.json).
+FINAL_N     = 6
 
 # The API key travels in a header, never in the URL: request URLs end up in
 # exception messages and container logs (a Gemini 503 printed the key —

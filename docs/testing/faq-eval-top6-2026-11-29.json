@@ -1,0 +1,419 @@
+{
+ "date": "2026-11-29 (~10:05-10:25 UTC)",
+ "how": "in-process query_knowledge_base() in the live rag container with rag_service.FINAL_N set per run (running service untouched, nothing stored); each question a fresh first message",
+ "rule": "frozen in faq-fresh-set-2026-11-29.json before any change; only 'correct' counts",
+ "dev_set_top6": {
+  "note": "the 14 RAGAS questions, used to choose FINAL_N=6",
+  "correct": "11 of 14",
+  "results": [
+   {
+    "id": "Q1",
+    "question": "berapa nomor telepon untuk melakukan pengaduan di Desa Punggul?",
+    "reference": "Nomor telepon untuk pengaduan di Desa Punggul adalah 036117993304.",
+    "response": "Nomor telepon yang dapat dihubungi untuk melakukan pengaduan di Desa Punggul adalah:\n\n1. 036117993304",
+    "confidence": 0.8238,
+    "seconds": 2.58,
+    "verdict": "correct"
+   },
+   {
+    "id": "Q2",
+    "question": "apa email PPID Desa Punggul?",
+    "reference": "Email PPID Desa Punggul adalah ppidpungguljaya@gmail.com.",
+    "response": "Email PPID Desa Punggul adalah ppidpungguljaya@gmail.com.",
+    "confidence": 0.7907,
+    "seconds": 2.37,
+    "verdict": "correct"
+   },
+   {
+    "id": "Q3",
+    "question": "apa website resmi Desa Punggul?",
+    "reference": "Website resmi Desa Punggul adalah www.smartvillagepunggul.web.id.",
+    "response": "Berikut adalah informasi mengenai website resmi Desa Punggul:\n\n1. www.smartvillagepunggul.web.id",
+    "confidence": 0.8145,
+    "seconds": 2.73,
+    "verdict": "correct"
+   },
+   {
+    "id": "Q4",
+    "question": "siapa atasan PPID Desa Punggul?",
+    "reference": "Atasan PPID Desa Punggul adalah Kadek Sukarma, SM.",
+    "response": "Halo! Berdasarkan informasi yang tersedia, atasan PPID Desa Punggul adalah Kadek Sukarma, SM.",
+    "confidence": 0.7935,
+    "seconds": 2.5,
+    "verdict": "correct"
+   },
+   {
+    "id": "Q5",
+    "question": "berapa nomor surat keputusan Kesenian Adat Antikorupsi?",
+    "reference": "Nomor surat keputusan adalah 200.1.4.4/31/B Adat/Pgl/2025.",
+    "response": "Berdasarkan konteks yang tersedia, nomor surat keputusan tentang Kesenian Adat Antikorupsi tidak disebutkan secara lengkap, namun yang tercantum adalah nomor surat:\n\n1. 200.1.4.4/31/B Adat/Pgl/2025\n\nInformasi yang hilang: Nama atau keterangan spesifik bahwa nomor tersebut secara langsung merujuk pada Kesenian Adat Antikorupsi (konteks hanya menampilkan nomor surat ini pada bagian atas surat keputusan Desa Adat Punggul).",
+    "confidence": 0.7863,
+    "seconds": 3.74,
+    "verdict": "correct"
+   },
+   {
+    "id": "Q6",
+    "question": "kapan Keputusan Kesenian Adat Antikorupsi ditetapkan?",
+    "reference": "Keputusan ditetapkan pada tanggal 16 September 2025.",
+    "response": "Berdasarkan dokumen yang tersedia, berikut adalah informasi mengenai penetapan Keputusan Kesenian Adat Antikorupsi:\n\n1. Ditetapkan pada tanggal 16 September 2025.\n\n(Informasi mengenai lokasi penetapan yaitu di Punggul, namun informasi mengenai siapa yang menetapkan secara spesifik selain yang tercantum dalam jabatan Bendesa Adat tidak dijelaskan secara rinci pada bagian akhir teks tersebut).",
+    "confidence": 0.7684,
+    "seconds": 2.78,
+    "verdict": "correct"
+   },
+   {
+    "id": "Q7",
+    "question": "siapa yang menandatangani Surat Keputusan Kesenian Adat?",
+    "reference": "Surat Keputusan ditandatangani oleh I Gusti Ngurah Ketut Wedastra selaku Bendesa Adat Punggul.",
+    "response": "Berdasarkan konteks yang tersedia, yang menandatangani atau menetapkan Keputusan Bendesa Adat Punggul tentang Kesenian Adat Antikorupsi Desa Adat Punggul adalah Bendesa Adat Punggul. (Catatan: Nama penandatangan secara spesifik tidak disebutkan dalam teks).",
+    "confidence": 0.7105,
+    "seconds": 5.35,
+    "verdict": "partly (role, no name)"
+   },
+   {
+    "id": "Q8",
+    "question": "siapa yang mengesahkan Peraturan Desa Nomor 1 Tahun 2025?",
+    "reference": "Peraturan Desa disahkan bersama oleh Badan Permusyawaratan Desa Punggul dan Perbekel Punggul.",
+    "response": "Berdasarkan konteks yang tersedia, informasi mengenai pihak yang secara spesifik mengesahkan Peraturan Desa Nomor 1 Tahun 2025 tidak disebutkan. Konteks hanya mencantumkan bahwa dokumen tersebut ditetapkan di Punggul pada tanggal 24 Maret 2025 dan diundangkan oleh Sekretaris Desa, tetapi tidak menyebutkan nama atau jabatan pejabat yang mengesahkannya.",
+    "confidence": 0.7352,
+    "seconds": 5.01,
+    "verdict": "not answered (said not mentioned)"
+   },
+   {
+    "id": "Q9",
+    "question": "kapan Peraturan Desa Punggul Nomor 1 Tahun 2025 ditetapkan?",
+    "reference": "Peraturan Desa ditetapkan pada tanggal 24 Maret 2025.",
+    "response": "Berdasarkan konteks yang tersedia, informasi mengenai tanggal persis atau kapan Peraturan Desa Punggul Nomor 1 Tahun 2025 ditetapkan tidak disebutkan secara lengkap, namun peraturan tersebut merupakan peraturan tentang Laporan Pertanggungjawaban Realisasi Anggaran Pendapatan dan Belanja Desa Tahun Anggaran 2024. Yang hilang adalah tanggal, bulan, atau tahun penetapan spesifik dari peraturan tersebut selain dari tahun 2025 yang tercantum pada nomor tahun peraturannya.",
+    "confidence": 0.789,
+    "seconds": 3.18,
+    "verdict": "not answered (said not given)"
+   },
+   {
+    "id": "Q10",
+    "question": "berapa pendapatan Desa Punggul tahun anggaran 2024?",
+    "reference": "Pendapatan Desa Punggul Tahun Anggaran 2024 adalah Rp. 32.979.339.581,30.",
+    "response": "Berdasarkan dokumen yang tersedia, pendapatan Desa Punggul untuk tahun anggaran 2024 tercatat dalam beberapa dokumen perubahan dan realisasi sebagai berikut:\n\n1. Pendapatan Desa dalam Rancangan Perubahan APB Desa Tahun Anggaran 2024 adalah Rp. 38.994.919.132,06.\n2. Pendapatan Desa dalam Penjabaran APB Desa Tahun Anggaran 2024 (setelah perubahan) adalah Rp. 38.994.919.132,06.\n3. Realisasi Pendapatan Desa dalam Laporan Pertanggungjawaban Pelaksanaan APB Desa Tahun Anggaran 2024 adalah Rp. 32.979.339.581,30.\n\nInformasi mengenai rincian awal sebelum perubahan atau jenis pendapatan tertentu juga disebutkan, namun rincian total di atas adalah angka-angka pendapatan yang tercantum pada dokumen-dokumen tersebut.",
+    "confidence": 0.8011,
+    "seconds": 9.14,
+    "verdict": "correct (reference realisation figure given and labelled; other versions labelled)"
+   },
+   {
+    "id": "Q11",
+    "question": "apa tugas Kesenian Adat Antikorupsi Desa Punggul?",
+    "reference": "Tugas Kesenian Adat Antikorupsi adalah: (a) mensosialisasikan program antikorupsi, (b) mencegah upaya penyuapan di lingkungan Desa Adat Punggul, (c) mengawasi sistem pelayanan Prejuru Desa Adat Punggul yang mengarah pada indikasi korupsi.",
+    "response": "Berdasarkan dokumen yang tersedia, tugas dari Kesenian Adat Antikorupsi Desa Adat Punggul adalah sebagai berikut:\n\n1. Ikut mensosialisasikan dan menyebarluaskan informasi terkait program antikorupsi di wilayah Desa Punggul.\n2. Ikut mencegah upaya penyuapan yang dilakukan oleh yang meminta pelayanan kepada yang memberikan pelayanan di lingkungan Desa Adat Punggul yang mengarah pada tindakan korupsi.\n3. Ikut mengawasi sistem pelayanan yang dilakukan oleh Prejuru Desa Adat Punggul dan masyarakat yang mengarah kepada indikasi korupsi.\n\nInformasi mengenai detail lebih lanjut di luar ketiga tugas tersebut tidak tercantum dalam konteks.",
+    "confidence": 0.8068,
+    "seconds": 2.2,
+    "verdict": "correct"
+   },
+   {
+    "id": "Q12",
+    "question": "bagaimana cara melaporkan pelanggaran pejabat desa?",
+    "reference": "Pengaduan dapat dilakukan melalui: (1) Facebook, Instagram dan email Tim Pengelola, (2) nomor telepon 036117993304, (3) halaman Facebook resmi Desa Punggul, (4) email ppidpungguljaya@gmail.com, (5) website www.smartvillagepunggul.web.id.",
+    "response": "Berikut adalah tata cara melaporkan dugaan penyalahgunaan wewenang atau pelanggaran yang dilakukan oleh pejabat atau petugas desa melalui saluran resmi Tim Pengelola Pengaduan Masyarakat:\n\n1. Melalui Facebook, Instagram, dan email Tim Pengelola Pengaduan Masyarakat.\n2. Melalui nomor telepon 036117993304.\n3. Melalui halaman Facebook resmi Desa Punggul.\n4. Melalui email PPID Desa Punggul di ppidpungguljaya@gmail.com.\n5. Melalui website resmi Desa di www.smartvillagepunggul.web.id.\n6. Warga yang tidak memakai internet dapat datang langsung ke kantor desa; petugas akan mencatat laporannya di Bantu Desa.\n\nInformasi mengenai tata cara pengaduan secara lengkap telah disediakan, namun untuk langkah-langkah detail khusus di aplikasi Bantu Desa (seperti pendaftaran akun atau menu pelaporan) tidak sepenuhnya dijelaskan dalam konteks.",
+    "confidence": 0.689,
+    "seconds": 6.97,
+    "verdict": "correct"
+   },
+   {
+    "id": "Q13",
+    "question": "apa saja bidang belanja Desa Punggul tahun 2024?",
+    "reference": "Bidang belanja meliputi: Penyelenggaraan Pemerintah Desa, Pelaksanaan Pembangunan Desa, Pembinaan Kemasyarakatan, Pemberdayaan Masyarakat, dan Penanggulangan Bencana Darurat dan Mendesak.",
+    "response": "Berdasarkan dokumen Rencana Kerja Pemerintah Desa (RKPDes) Desa Punggul Tahun 2024, permasalahan desa dikelompokkan menjadi beberapa bidang pembangunan, sedangkan berdasarkan perincian APBDes Tahun Anggaran 2024, bidang belanja desa terdiri dari:\n\n1. Bidang Penyelenggaraan Pemerintah Desa\n2. Bidang Pelaksanaan Pembangunan Desa\n3. Bidang Pembinaan Kemasyarakatan\n4. Bidang Pemberdayaan Masyarakat\n5. Bidang Penanggulangan Bencana, Darurat Dan Mendesak Desa",
+    "confidence": 0.7849,
+    "seconds": 4.25,
+    "verdict": "correct"
+   },
+   {
+    "id": "Q14",
+    "question": "mengapa Desa Adat Punggul membentuk Kesenian Adat Antikorupsi?",
+    "reference": "Kesenian Adat Antikorupsi dibentuk dalam rangka mencegah terjadinya praktek korupsi, kolusi dan nepotisme di lingkungan Desa Adat Punggul.",
+    "response": "Berdasarkan konteks yang tersedia, Desa Adat Punggul membentuk Kesenian Adat Antikorupsi dalam rangka mencegah terjadinya praktek-praktek korupsi, kolusi, dan nepotisme di lingkungan Desa Adat Punggul. Informasi mengenai rincian tugas atau kewenangan lainnya dari Kesenian Adat Antikorupsi tersebut tidak disebutkan secara lengkap dalam konteks.",
+    "confidence": 0.8099,
+    "seconds": 2.87,
+    "verdict": "correct"
+   }
+  ]
+ },
+ "fresh_top3": {
+  "note": "held-out set, current production (FINAL_N=3)",
+  "correct": "9 of 15 (60%)",
+  "results": [
+   {
+    "id": "F1",
+    "question": "Berapa lama target penyelesaian laporan dengan prioritas tinggi?",
+    "reference": "Laporan prioritas tinggi ditargetkan selesai dalam 3 hari.",
+    "response": "Berdasarkan informasi yang tersedia, target waktu penyelesaian laporan untuk prioritas tinggi adalah 3 hari, namun konteks tidak menjelaskan rincian atau informasi lengkap lainnya mengenai proses tersebut.",
+    "confidence": 0.6804,
+    "seconds": 2.83,
+    "verdict": "correct"
+   },
+   {
+    "id": "F2",
+    "question": "Apa akun Instagram resmi Desa Punggul?",
+    "reference": "Instagram resmi Desa Punggul adalah @desa_punggul.",
+    "response": "Akun Instagram resmi Desa Punggul adalah:\n\n1. @desa_punggul",
+    "confidence": 0.8053,
+    "seconds": 4.53,
+    "verdict": "correct"
+   },
+   {
+    "id": "F3",
+    "question": "Saya tidak punya internet, bagaimana cara saya melapor masalah?",
+    "reference": "Warga yang tidak memakai internet dapat datang langsung ke kantor desa; petugas akan mencatat laporannya di Bantu Desa.",
+    "response": "Apakah Anda dapat mendatangi kantor desa atau menitipkan laporan melalui RT/RW setempat?",
+    "confidence": 0.6154,
+    "seconds": 4.87,
+    "verdict": "not answered (clarifying question)"
+   },
+   {
+    "id": "F4",
+    "question": "Usaha apa saja yang boleh dijalankan Koperasi Merah Putih Punggul?",
+    "reference": "Simpan pinjam; pengadaan barang dan jasa; usaha produksi dan pemasaran hasil pertanian, kerajinan, atau UMKM lainnya; dan kegiatan usaha lain yang relevan dengan kebutuhan anggota dan potensi desa.",
+    "response": "Halo! Berdasarkan informasi yang ada pada konteks, jenis kegiatan usaha Koperasi Merah Putih dapat meliputi:\n\n1. Simpan pinjam\n2. Pengadaan barang dan jasa\n3. Usaha produksi dan pemasaran hasil pertanian, kerajinan, atau usaha mikro kecil dan menengah (UMKM) lainnya\n4. Kegiatan usaha lain yang relevan dengan kebutuhan anggota dan potensi desa\n\nNamun, informasi tersebut menyatakan bahwa jenis kegiatan usaha dapat meliputi (namun tidak terbatas pada) hal-hal di atas serta dapat menjalankan berbagai kegiatan usaha yang bermanfaat bagi anggota dan masyarakat Desa Punggul sesuai dengan Anggaran Dasar dan ketentuan peraturan perundang-undangan. Rincian lengkap atau daftar spesifik di luar poin-poin tersebut tidak disebutkan secara keseluruhan dalam konteks.",
+    "confidence": 0.7761,
+    "seconds": 3.03,
+    "verdict": "correct"
+   },
+   {
+    "id": "F5",
+    "question": "Kapan Peraturan Desa tentang pembentukan Koperasi Merah Putih Punggul ditetapkan?",
+    "reference": "Ditetapkan di Punggul pada tanggal 7 Mei 2025.",
+    "response": "Berdasarkan konteks yang tersedia, informasi mengenai tanggal pasti ditetapkannya Peraturan Desa tersebut tidak ada secara lengkap, tetapi yang tercantum adalah tahun penetapannya yaitu pada tahun 2025 (Peraturan Desa Punggul Nomor 3 Tahun 2025).",
+    "confidence": 0.7925,
+    "seconds": 4.88,
+    "verdict": "not answered (said the date is not given)"
+   },
+   {
+    "id": "F6",
+    "question": "Koperasi Merah Putih dibentuk berdasarkan instruksi apa?",
+    "reference": "Instruksi Presiden Republik Indonesia Nomor 9 Tahun 2025 tentang Percepatan Pembentukan Koperasi Desa/Kelurahan Merah Putih.",
+    "response": "Berdasarkan konteks yang tersedia, Koperasi Merah Putih dibentuk berdasarkan Instruksi Presiden Republik Indonesia Nomor 9 Tahun 2025 tentang Percepatan Pembentukan Koperasi Desa/Kelurahan Merah Putih. Namun, konteks belum memberikan informasi lengkap mengenai seluruh rincian atau ketentuan lain terkait instruksi tersebut.",
+    "confidence": 0.7158,
+    "seconds": 4.39,
+    "verdict": "correct"
+   },
+   {
+    "id": "F7",
+    "question": "Berapa penyertaan modal Pemerintah Desa Punggul kepada BUMDes tahun 2025?",
+    "reference": "Rp 266.716.313,94.",
+    "response": "Berdasarkan dokumen, besarnya Penyertaan Modal Pemerintah Desa Punggul kepada Badan Usaha Milik Desa (BUMDes) Punggul Tahun Anggaran 2025 adalah sebesar Rp. 266.716.313,94 (dua ratus enam puluh enam juta tujuh ratus enam belas ribu tiga ratus tiga belas rupiah koma sembilan puluh empat sen). \n\nInformasi mengenai rincian alokasi atau penggunaan spesifik dari dana tersebut tidak tercantum dalam konteks yang tersedia.",
+    "confidence": 0.8093,
+    "seconds": 5.49,
+    "verdict": "correct"
+   },
+   {
+    "id": "F8",
+    "question": "Apakah boleh membuang sampah ke sungai atau got?",
+    "reference": "Tidak. Setiap orang, rumah tangga, lembaga/badan dan pelaku usaha dilarang membuang sampah di sungai dan di saluran irigasi/got.",
+    "response": "Apakah yang ingin Anda tanyakan terkait pembuangan sampah di sungai atau got tersebut, seperti aturan desa atau sanksinya?",
+    "confidence": 0.649,
+    "seconds": 2.45,
+    "verdict": "not answered (clarifying question)"
+   },
+   {
+    "id": "F9",
+    "question": "Siapa yang mengawasi pelaksanaan peraturan desa tentang pengelolaan sampah?",
+    "reference": "Pengawasan dilaksanakan oleh Badan Permusyawaratan Desa (BPD).",
+    "response": "Berdasarkan konteks yang tersedia, informasi mengenai pihak yang secara khusus mengawasi pelaksanaan peraturan desa tentang pengelolaan sampah tidak disebutkan secara lengkap. Namun, konteks menyebutkan bahwa masyarakat dapat berperan secara aktif dalam pengawasan dalam kegiatan pengelolaan sampah berbasis sumber rumah tangga dan sampah sejenis sampah.",
+    "confidence": 0.7627,
+    "seconds": 2.24,
+    "verdict": "not answered (said not mentioned)"
+   },
+   {
+    "id": "F10",
+    "question": "Kalau tetangga mencampur sampah organik dan non-organik, saya lapor ke siapa?",
+    "reference": "Pelanggaran ringan seperti mencampur sampah organik dan non-organik disampaikan kepada manajer unit pengelola sampah.",
+    "response": "Halo, saya siap membantu menjawab pertanyaan Anda terkait Desa Punggul.\n\nPelanggaran ringan seperti mencampur sampah organik dan non-organik dapat dilaporkan melalui skema berikut:\n\n1. Disampaikan kepada manajer unit pengelola sampah.\n\nNamun, informasi mengenai kontak detail atau nomor telepon manajer tersebut tidak tersedia dalam konteks.",
+    "confidence": 0.6683,
+    "seconds": 5.09,
+    "verdict": "correct"
+   },
+   {
+    "id": "F11",
+    "question": "Menurut pararem desa adat, berapa jenis tempat sampah yang harus disediakan di rumah?",
+    "reference": "Paling sedikit 2 (dua) jenis tempat sampah, untuk menyimpan sampah terpilah berdasarkan jenisnya.",
+    "response": "Berdasarkan pararem desa adat, jumlah jenis tempat sampah yang harus disediakan adalah paling sedikit 2 (dua) jenis tempat sampah yang layak untuk menyimpan sampah terpilah berdasarkan jenis sampah yang dihasilkan. Informasi mengenai ukuran atau spesifikasi lebih lanjut dari tempat sampah tersebut tidak tercantum dalam teks.",
+    "confidence": 0.7875,
+    "seconds": 2.48,
+    "verdict": "correct"
+   },
+   {
+    "id": "F12",
+    "question": "Plastik sekali pakai apa saja yang dibatasi di Desa Adat Punggul?",
+    "reference": "Kantong plastik, polysterina (styrofoam), sedotan plastik, dan kemasan plastik jajan/nasi.",
+    "response": "Berdasarkan konteks yang tersedia, jenis pembatasan timbulan sampah plastik sekali pakai meliputi:\n\n1. kantong plastik\n2. polysterina (styrofoam)\n3. sedotan plastik\n4. kemasan plastik jajan/nasi",
+    "confidence": 0.7408,
+    "seconds": 2.09,
+    "verdict": "correct"
+   },
+   {
+    "id": "F13",
+    "question": "Berapa lama Bandesa menyelesaikan laporan pelanggaran sampah?",
+    "reference": "Paling lambat 7 (tujuh) hari sejak pengaduan diterima.",
+    "response": "Apakah yang Anda maksud adalah laporan pelanggaran sampah jenis tertentu atau kejadian di wilayah banjar mana?",
+    "confidence": 0.6182,
+    "seconds": 1.79,
+    "verdict": "not answered (clarifying question)"
+   },
+   {
+    "id": "F14",
+    "question": "Apa saja yang termasuk Standar Pelayanan Minimal Desa Punggul?",
+    "reference": "Penyediaan dan penyebaran informasi pelayanan; penyediaan data dan informasi kependudukan dan pertanahan; pemberian surat keterangan; penyederhanaan pelayanan; dan pengaduan masyarakat.",
+    "response": "Berdasarkan dokumen yang tersedia, ruang lingkup penyelenggaraan Standar Pelayanan Minimal Desa (SPM Desa) meliputi:\n\n1. Penyediaan data dan informasi dalam administrasi kependudukan dan pertanahan.\n2. Pemberian surat keterangan dari pemerintah Desa kepada masyarakat yang akan melakukan proses suatu pelayanan.\n3. Penyederhanaan pelayanan dilakukan melalui penugasan sebagian pelaksanaan urusan pemerintahan yang menjadi kewenangan pemerintah daerah Kabupaten/Kota kepada Desa dibidang pelayanan dasar.",
+    "confidence": 0.7852,
+    "seconds": 8.68,
+    "verdict": "partly (3 of 5 areas)"
+   },
+   {
+    "id": "F15",
+    "question": "Berapa jumlah belanja Desa Punggul tahun 2025 setelah perubahan anggaran?",
+    "reference": "Rp 38.960.060.149,31.",
+    "response": "Berdasarkan konteks yang tersedia, jumlah belanja Desa Punggul Tahun Anggaran 2025 setelah perubahan anggaran berjumlah Rp. 38.960.060.149,31. Rincian per bidang belanja setelah perubahan adalah sebagai berikut:\n\n1. Bidang Penyelenggaraan Pemerintah Desa: Rp. 15.638.295.520,00\n2. Bidang Pelaksanaan Pembangunan Desa: Rp. 14.313.119.639,00\n3. Bidang Pembinaan Kemasyarakatan Desa: Rp. 7.622.984.100,00\n4. Bidang Pemberdayaan Masyarakat Desa: Rp. 901.571.800,00\n5. Bidang Penanggulangan Bencana, Darurat dan Mendesak Desa: Rp. 484.089.090,31\n\nInformasi yang hilang atau tidak disebutkan secara lengkap dalam konteks adalah rincian angka awal dan perubahan untuk Bidang Pemberdayaan Masyarakat Desa (poin 2.4) secara utuh, namun jumlah akhirnya setelah perubahan tercantum sebesar Rp. 901.571.800,00.",
+    "confidence": 0.8231,
+    "seconds": 7.85,
+    "verdict": "correct"
+   }
+  ]
+ },
+ "fresh_top6": {
+  "note": "held-out set, with the fix (FINAL_N=6), scored once",
+  "correct": "11 of 15 (73%)",
+  "results": [
+   {
+    "id": "F1",
+    "question": "Berapa lama target penyelesaian laporan dengan prioritas tinggi?",
+    "reference": "Laporan prioritas tinggi ditargetkan selesai dalam 3 hari.",
+    "response": "Berikut adalah informasi mengenai target penyelesaian laporan berdasarkan tingkat prioritasnya yang tersedia:\n\n1. Darurat: 1 hari (24 jam)\n2. Tinggi: 3 hari\n3. Sedang: 7 hari\n4. Rendah: 14 hari\n\nNamun, konteks belum secara spesifik menyebutkan unit yang menangani atau rincian penanganan khusus untuk laporan berprioritas tinggi selain target waktu penyelesaiannya yang tercantum di atas.",
+    "confidence": 0.6804,
+    "seconds": 6.86,
+    "verdict": "correct"
+   },
+   {
+    "id": "F2",
+    "question": "Apa akun Instagram resmi Desa Punggul?",
+    "reference": "Instagram resmi Desa Punggul adalah @desa_punggul.",
+    "response": "Akun Instagram resmi Desa Punggul adalah:\n\n1. @desa_punggul",
+    "confidence": 0.8053,
+    "seconds": 2.31,
+    "verdict": "correct"
+   },
+   {
+    "id": "F3",
+    "question": "Saya tidak punya internet, bagaimana cara saya melapor masalah?",
+    "reference": "Warga yang tidak memakai internet dapat datang langsung ke kantor desa; petugas akan mencatat laporannya di Bantu Desa.",
+    "response": "Apakah Anda bisa datang langsung ke kantor desa atau meminta bantuan tetangga untuk menyampaikan laporan ini?",
+    "confidence": 0.6154,
+    "seconds": 1.94,
+    "verdict": "not answered (clarifying question)"
+   },
+   {
+    "id": "F4",
+    "question": "Usaha apa saja yang boleh dijalankan Koperasi Merah Putih Punggul?",
+    "reference": "Simpan pinjam; pengadaan barang dan jasa; usaha produksi dan pemasaran hasil pertanian, kerajinan, atau UMKM lainnya; dan kegiatan usaha lain yang relevan dengan kebutuhan anggota dan potensi desa.",
+    "response": "Berdasarkan konteks yang tersedia, jenis kegiatan usaha Koperasi Merah Putih dapat meliputi:\n\n1. Simpan pinjam\n2. Pengadaan barang dan jasa\n3. Usaha produksi dan pemasaran hasil pertanian, kerajinan, atau usaha mikro kecil dan menengah (UMKM) lainnya\n4. Kegiatan usaha lain yang relevan dengan kebutuhan anggota dan potensi desa",
+    "confidence": 0.7761,
+    "seconds": 2.26,
+    "verdict": "correct"
+   },
+   {
+    "id": "F5",
+    "question": "Kapan Peraturan Desa tentang pembentukan Koperasi Merah Putih Punggul ditetapkan?",
+    "reference": "Ditetapkan di Punggul pada tanggal 7 Mei 2025.",
+    "response": "Berdasarkan dokumen yang tersedia, Peraturan Desa tentang pembentukan Koperasi Merah Putih Punggul ditetapkan pada tanggal 7 Mei 2025.",
+    "confidence": 0.7925,
+    "seconds": 5.92,
+    "verdict": "correct"
+   },
+   {
+    "id": "F6",
+    "question": "Koperasi Merah Putih dibentuk berdasarkan instruksi apa?",
+    "reference": "Instruksi Presiden Republik Indonesia Nomor 9 Tahun 2025 tentang Percepatan Pembentukan Koperasi Desa/Kelurahan Merah Putih.",
+    "response": "Berdasarkan konteks yang tersedia, Koperasi Merah Putih dibentuk berdasarkan Instruksi Presiden Republik Indonesia Nomor 9 Tahun 2025 tentang Percepatan Pembentukan Koperasi Desa/Kelurahan Merah Putih. Namun, informasi mengenai rincian lengkap isi instruksi tersebut tidak disebutkan sepenuhnya dalam teks.",
+    "confidence": 0.7158,
+    "seconds": 3.88,
+    "verdict": "correct"
+   },
+   {
+    "id": "F7",
+    "question": "Berapa penyertaan modal Pemerintah Desa Punggul kepada BUMDes tahun 2025?",
+    "reference": "Rp 266.716.313,94.",
+    "response": "Berdasarkan Peraturan Desa Punggul Tahun 2025, besarnya Penyertaan Modal Pemerintah Desa Punggul pada Badan Usaha Milik Desa (BUMDes) Punggul adalah sebesar Rp. 266.716.313,94 (dua ratus enam puluh enam juta tujuh ratus enam belas ribu tiga ratus tiga belas rupiah koma sembilan puluh empat sen). \n\nInformasi mengenai rincian perhitungan lebih lanjut atau rincian penggunaan anggaran secara detail tidak tercantum dalam konteks tersebut.",
+    "confidence": 0.8093,
+    "seconds": 2.32,
+    "verdict": "correct"
+   },
+   {
+    "id": "F8",
+    "question": "Apakah boleh membuang sampah ke sungai atau got?",
+    "reference": "Tidak. Setiap orang, rumah tangga, lembaga/badan dan pelaku usaha dilarang membuang sampah di sungai dan di saluran irigasi/got.",
+    "response": "Apakah Anda ingin mengetahui tentang sanksi larangan buang sampah, atau mencari alternatif tempat pembuangan sampah yang resmi?",
+    "confidence": 0.649,
+    "seconds": 2.68,
+    "verdict": "not answered (clarifying question)"
+   },
+   {
+    "id": "F9",
+    "question": "Siapa yang mengawasi pelaksanaan peraturan desa tentang pengelolaan sampah?",
+    "reference": "Pengawasan dilaksanakan oleh Badan Permusyawaratan Desa (BPD).",
+    "response": "Berdasarkan konteks yang diberikan, pihak yang mengawasi pelaksanaan pengelolaan sampah adalah Badan Permusyawaratan Desa.",
+    "confidence": 0.7627,
+    "seconds": 2.74,
+    "verdict": "correct"
+   },
+   {
+    "id": "F10",
+    "question": "Kalau tetangga mencampur sampah organik dan non-organik, saya lapor ke siapa?",
+    "reference": "Pelanggaran ringan seperti mencampur sampah organik dan non-organik disampaikan kepada manajer unit pengelola sampah.",
+    "response": "Berdasarkan informasi yang ada di konteks, pelanggaran ringan seperti mencampur sampah organik dan non-organik dapat disampaikan dengan skema pelaporan kepada pihak berikut:\n\n1. Manajer unit pengelola sampah",
+    "confidence": 0.6683,
+    "seconds": 5.81,
+    "verdict": "correct"
+   },
+   {
+    "id": "F11",
+    "question": "Menurut pararem desa adat, berapa jenis tempat sampah yang harus disediakan di rumah?",
+    "reference": "Paling sedikit 2 (dua) jenis tempat sampah, untuk menyimpan sampah terpilah berdasarkan jenisnya.",
+    "response": "Berdasarkan pararem desa adat, jumlah jenis tempat sampah yang harus disediakan di rumah adalah minimal 2 (dua) jenis tempat penyimpanan sampah yang layak untuk menyimpan sampah terpilah berdasarkan jenisnya. Informasi mengenai jenis spesifik atau rincian dari kedua tempat sampah tersebut tidak disebutkan dalam konteks.",
+    "confidence": 0.7875,
+    "seconds": 2.54,
+    "verdict": "correct"
+   },
+   {
+    "id": "F12",
+    "question": "Plastik sekali pakai apa saja yang dibatasi di Desa Adat Punggul?",
+    "reference": "Kantong plastik, polysterina (styrofoam), sedotan plastik, dan kemasan plastik jajan/nasi.",
+    "response": "Jenis pembatasan timbulan sampah plastik sekali pakai di Desa Adat Punggul meliputi:\n\n1. kantong plastik\n2. polysterina (styrofoam)\n3. sedotan plastik\n4. kemasan plastik jajan/nasi",
+    "confidence": 0.7408,
+    "seconds": 2.25,
+    "verdict": "correct"
+   },
+   {
+    "id": "F13",
+    "question": "Berapa lama Bandesa menyelesaikan laporan pelanggaran sampah?",
+    "reference": "Paling lambat 7 (tujuh) hari sejak pengaduan diterima.",
+    "response": "Bisa dispesifikasikan jenis pelanggaran sampah apa yang dilaporkan, atau sejak kapan laporan tersebut diajukan?",
+    "confidence": 0.6182,
+    "seconds": 5.64,
+    "verdict": "not answered (clarifying question)"
+   },
+   {
+    "id": "F14",
+    "question": "Apa saja yang termasuk Standar Pelayanan Minimal Desa Punggul?",
+    "reference": "Penyediaan dan penyebaran informasi pelayanan; penyediaan data dan informasi kependudukan dan pertanahan; pemberian surat keterangan; penyederhanaan pelayanan; dan pengaduan masyarakat.",
+    "response": "Berdasarkan konteks yang tersedia, standar pelayanan meliputi:\n\n1. Jenis pelayanan\n2. Persyaratan pelayanan\n3. Proses/prosedur pelayanan\n4. Pejabat yang bertanggung jawab terhadap pelayanan\n5. Petugas pelayanan\n6. Waktu pelayanan yang dibutuhkan\n7. Biaya pelayanan",
+    "confidence": 0.7852,
+    "seconds": 6.56,
+    "verdict": "wrong (listed what a regent's SPM regulation must contain, not the 5 SPM areas)"
+   },
+   {
+    "id": "F15",
+    "question": "Berapa jumlah belanja Desa Punggul tahun 2025 setelah perubahan anggaran?",
+    "reference": "Rp 38.960.060.149,31.",
+    "response": "Berdasarkan dokumen Anggaran Pendapatan dan Belanja Desa Punggul Tahun Anggaran 2025, jumlah belanja Desa Punggul setelah perubahan anggaran adalah sebesar Rp. 38.960.060.149,31.",
+    "confidence": 0.8231,
+    "seconds": 3.74,
+    "verdict": "correct"
+   }
+  ]
+ }
+}
